@@ -1,0 +1,26 @@
+# --- Data (terlalu besar + lisensi minta atribusi, bukan redistribusi) ---
+data/*
+!data/README.md
+
+# --- Output Kaggle yang berat ---
+outputs/**/cache/
+outputs/**/checkpoints/
+outputs/**/*_test_probs.npy
+*.pt
+*.pth
+!app/models/best_model_for_app.pt
+
+# --- Python / Jupyter ---
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+.env
+
+# --- OS / Office temp ---
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*
+*.zip
