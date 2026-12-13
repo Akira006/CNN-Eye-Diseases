@@ -5,10 +5,9 @@ data/*
 # --- Output Kaggle yang berat ---
 outputs/**/cache/
 outputs/**/checkpoints/
-outputs/**/*_test_probs.npy
 *.pt
 *.pth
-!app/models/best_model_for_app.pt
+!app/models/*/best_model_for_app.pt
 
 # --- Python / Jupyter ---
 __pycache__/

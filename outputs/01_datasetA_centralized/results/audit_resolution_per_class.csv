@@ -1,0 +1,5 @@
+label,n,w_median,h_median,n_unique_res,top_res,top_res_share,ext
+cataract,1038,256.0,256.0,5,256x256,0.617,"{'jpg': np.int64(938), 'png': np.int64(100)}"
+diabetic_retinopathy,1098,512.0,512.0,1,512x512,1.0,{'jpeg': np.int64(1098)}
+glaucoma,1007,256.0,256.0,5,256x256,0.596,"{'jpg': np.int64(906), 'png': np.int64(101)}"
+normal,1074,512.0,512.0,1,512x512,1.0,{'jpg': np.int64(1074)}

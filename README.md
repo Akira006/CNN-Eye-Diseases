@@ -37,7 +37,7 @@ docs/        Brief tugas, contribution log
 
 | # | Notebook | Isi | Status |
 |---|---|---|---|
-| 01 | `notebooks/01_datasetA_centralized.ipynb` | Dataset A: audit, dedup, group-aware split, eksperimen E1–E5, Grad-CAM, export model | ⏳ |
+| 01 | `notebooks/01_datasetA_centralized.ipynb` | Dataset A: audit, dedup, group-aware split, eksperimen E1–E5, Grad-CAM, export model | ✅ |
 | 02 | `notebooks/02_prepare_ABC_dedup_split.ipynb` | Dedup lintas A+B+C, harmonisasi label, split per site | ⏳ |
 | 03 | `notebooks/03_singlesite_vs_pooled.ipynb` | Single-site (A, B, C) vs centralized pooled (A+B+C) | ⏳ |
 | 04 | `notebooks/04_federated_fedavg.ipynb` | Federated Learning dengan A, B, C sebagai client | ⏳ |
@@ -87,15 +87,21 @@ Crop border hitam fundus → pad menjadi persegi → resize 256 → input model 
 
 ## Hasil
 
-> Diisi setelah eksperimen selesai (sumber: `outputs/01_datasetA_centralized/results/summary_mean_std.csv`).
+### Notebook 01 — Dataset A (single-site)
+Sumber: `outputs/01_datasetA_centralized/results/summary_mean_std.csv` — mean ± std dari 3 seed.
+Setelah dedup: **3.867 gambar** (train 2.762 / val 549 / test 556).
 
-| ID | Val macro-F1 | Test accuracy | Test macro-F1 | Test ROC-AUC |
-|---|---|---|---|---|
-| E1 | – | – | – | – |
-| E2 | – | – | – | – |
-| E3 | – | – | – | – |
-| E4 | – | – | – | – |
-| E5 | – | – | – | – |
+| ID | Setup | Val macro-F1 | Test accuracy | Test macro-F1 | Test ROC-AUC |
+|---|---|---|---|---|---|
+| E1 | CNN scratch | 0.8245 ± 0.0115 | 0.8495 ± 0.0045 | 0.8392 ± 0.0043 | 0.9653 ± 0.0036 |
+| E2 | EffNet-B0 frozen | 0.8275 ± 0.0045 | 0.8561 ± 0.0036 | 0.8560 ± 0.0036 | 0.9682 ± 0.0002 |
+| E3 | EffNet-B0 fine-tune | **0.9359 ± 0.0037** | 0.9341 ± 0.0083 | 0.9300 ± 0.0091 | 0.9905 ± 0.0011 |
+| E4 | EffNet-B0 fine-tune, tanpa aug | 0.9317 ± 0.0098 | 0.9329 ± 0.0037 | 0.9285 ± 0.0036 | 0.9900 ± 0.0013 |
+| E5 | EffNet-B0 fine-tune, class weight | 0.9340 ± 0.0036 | 0.9359 ± 0.0055 | 0.9325 ± 0.0052 | 0.9905 ± 0.0012 |
+
+Model untuk app: E3, seed 2024 (val macro-F1 tertinggi) → `app/models/01/best_model_for_app.pt`.
+
+> ⚠️ Catatan validitas: audit resolusi menunjukkan seluruh gambar DR dan normal berukuran 512×512, sedangkan mayoritas cataract & glaucoma 256×256, dan format file juga berbeda per kelas. Ada risiko *shortcut learning* (model mengenali sumber gambar, bukan penyakit) — akan diuji lewat evaluasi lintas site (notebook 03–04).
 
 ---
 
@@ -106,7 +112,7 @@ Crop border hitam fundus → pad menjadi persegi → resize 256 → input model 
 2. Attach dataset (lihat `data/README.md`).
 3. Settings: **Accelerator = GPU (T4 / P100)**, **Internet = ON** (untuk download pretrained weight).
 4. Jalankan dulu dengan `QUICK_RUN = True` sebagai smoke test, lalu `QUICK_RUN = False` untuk run penuh lewat **Save Version → Save & Run All**.
-5. Download hasil dari tab Output: `splits.csv`, `results/`, `figures/`, `best_model_for_app.pt` → simpan ke `outputs/<nama_notebook>/`. Folder `cache/` dan `checkpoints/` tidak perlu di-download.
+5. Download hasil dari tab Output: `splits.csv`, `results/`, `figures/`, `best_model_for_app.pt` → extract zip ke `outputs/`, lalu pindahkan `best_model_for_app.pt` ke `app/models/<nomor>/`. Folder `cache/` dan `checkpoints/` tidak perlu di-download.
 
 Run yang sudah selesai otomatis di-skip kalau notebook dijalankan ulang dengan output yang sama, jadi aman kalau sesi Kaggle terputus.
 
@@ -115,7 +121,7 @@ Run yang sudah selesai otomatis di-skip kalau notebook dijalankan ulang dengan o
 pip install -r requirements.txt
 streamlit run app/app.py
 ```
-Salin `best_model_for_app.pt` ke `app/models/` sebelum menjalankan app.
+Model disimpan per notebook di `app/models/<nomor>/best_model_for_app.pt` (contoh: `app/models/01/`).
 
 ---
 
