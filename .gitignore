@@ -1,6 +1,7 @@
 # --- Data (terlalu besar + lisensi minta atribusi, bukan redistribusi) ---
 data/*
 !data/README.md
+datasets/
 
 # --- Output Kaggle yang berat ---
 outputs/**/cache/

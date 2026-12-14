@@ -19,6 +19,8 @@ Project ini membangun dan mengevaluasi model CNN untuk klasifikasi penyakit mata
 
 Pertanyaan utama tahap 2: *seberapa dekat performa FL dengan pooled training, dan apakah FL lebih baik daripada training di satu site saja?*
 
+Detail desain & protokol evaluasi notebook 03–04: [`docs/experiments_03_04.md`](docs/experiments_03_04.md).
+
 ---
 
 ## Struktur repo
@@ -38,9 +40,9 @@ docs/        Brief tugas, contribution log
 | # | Notebook | Isi | Status |
 |---|---|---|---|
 | 01 | `notebooks/01_datasetA_centralized.ipynb` | Dataset A: audit, dedup, group-aware split, eksperimen E1–E5, Grad-CAM, export model | ✅ |
-| 02 | `notebooks/02_prepare_ABC_dedup_split.ipynb` | Dedup lintas A+B+C, harmonisasi label, split per site | ⏳ |
-| 03 | `notebooks/03_singlesite_vs_pooled.ipynb` | Single-site (A, B, C) vs centralized pooled (A+B+C) | ⏳ |
-| 04 | `notebooks/04_federated_fedavg.ipynb` | Federated Learning dengan A, B, C sebagai client | ⏳ |
+| 02 | `notebooks/02_prepare_ABC_dedup_split.ipynb` | Harmonisasi label ke 4 kelas A, dedup lintas site (MD5 + korelasi pola pembuluh), split per site, zero-shot model A ke B/C | ✅ |
+| 03 | `notebooks/03_singlesite_vs_pooled.ipynb` | Single-site A/B/C (lower bound) vs pooled A+B+C (upper bound), evaluasi lintas site | ✅ |
+| 04 | `notebooks/04_federated_fedavg.ipynb` | Federated Learning (FedAvg & FedProx) dengan A, B, C sebagai client, gap closed vs notebook 03 | ⏳ |
 
 ---
 
@@ -49,7 +51,7 @@ docs/        Brief tugas, contribution log
 | Site | Dataset | Asal | Kelas | Lisensi |
 |---|---|---|---|---|
 | A | Eye Diseases Classification (EDC), Kaggle | Gabungan beberapa dataset publik (IDRiD, ODIR, HRF, dll.) | 4 kelas | ODbL |
-| B | Eye disease Classification Fundus image dataset, Kaggle | Sylhet Eye Hospital & Laser Centre, Bangladesh | 4 kelas | CC BY 4.0 |
+| B | Multi-Label Retinal Diseases (MuReD), Mendeley | ARIA + STARE + RFMiD (train) | DR, ODC→glaucoma (proxy), normal — **tanpa cataract** | CC BY 4.0 |
 | C | Eye Disease Image Dataset (Sharmin et al., 2024), Mendeley | 2 rumah sakit mata di Faridpur, Bangladesh | DR, glaucoma, normal (**tanpa cataract**) | CC BY 4.0 |
 
 Link, DOI, dan catatan lengkap ada di [`data/README.md`](data/README.md).
@@ -102,6 +104,18 @@ Setelah dedup: **3.867 gambar** (train 2.762 / val 549 / test 556).
 Model untuk app: E3, seed 2024 (val macro-F1 tertinggi) → `app/models/01/best_model_for_app.pt`.
 
 > ⚠️ Catatan validitas: audit resolusi menunjukkan seluruh gambar DR dan normal berukuran 512×512, sedangkan mayoritas cataract & glaucoma 256×256, dan format file juga berbeda per kelas. Ada risiko *shortcut learning* (model mengenali sumber gambar, bukan penyakit) — akan diuji lewat evaluasi lintas site (notebook 03–04).
+
+### Notebook 03 — Single-site vs Pooled (A, B, C)
+Sumber: `outputs/03_singlesite_vs_pooled/results/summary_cross_site_macro_f1.csv`. Macro-F1 atas kelas yang ada di tiap site, mean ± std dari 3 seed.
+
+| Training | Test A | Test B | Test C | **Rata-rata per site** |
+|---|---|---|---|---|
+| single_A | **0.929 ± 0.006** | 0.308 ± 0.051 | 0.330 ± 0.053 | 0.522 ± 0.032 |
+| single_B | 0.229 ± 0.032 | **0.751 ± 0.027** | 0.581 ± 0.036 | 0.520 ± 0.029 |
+| single_C | 0.196 ± 0.021 | 0.486 ± 0.064 | **0.925 ± 0.017** | 0.536 ± 0.034 |
+| pooled | 0.912 ± 0.014 | 0.847 ± 0.004 | 0.914 ± 0.014 | **0.891 ± 0.009** |
+
+Model pooled terbaik → `app/models/03/best_model_for_app.pt`.
 
 ---
 

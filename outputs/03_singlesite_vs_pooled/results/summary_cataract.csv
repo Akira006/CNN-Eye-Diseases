@@ -1,0 +1,5 @@
+setting,recall cataract (test A),salah prediksi cataract di B,salah prediksi cataract di C
+single_A,0.9593 ± 0.0081,0.0072 ± 0.0072,0.114 ± 0.0061
+single_B,0.0298 ± 0.0205,0.0 ± 0.0,0.0 ± 0.0
+single_C,0.0 ± 0.0,0.0 ± 0.0,0.0 ± 0.0
+pooled,0.9539 ± 0.0047,0.0 ± 0.0,0.0 ± 0.0

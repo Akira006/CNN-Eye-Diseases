@@ -1,0 +1,30 @@
+{
+  "before": {
+    "A": 3867,
+    "B": 966,
+    "C": 3882
+  },
+  "exact_conflict_within_site": {
+    "C": 350
+  },
+  "exact_dup_removed": {
+    "C": 3
+  },
+  "near_dup_pairs_verified": 260,
+  "near_dup_pairs_rejected": 315843,
+  "A_split_leakage_pairs": {
+    "test / train": 12,
+    "train / val": 10,
+    "test / val": 1
+  },
+  "A_test_images_with_dup_in_train_or_val": 9,
+  "near_dup_cross_site_removed": {},
+  "near_dup_label_conflict_removed": {
+    "C": 15
+  },
+  "after": {
+    "A": 3867,
+    "B": 966,
+    "C": 3514
+  }
+}

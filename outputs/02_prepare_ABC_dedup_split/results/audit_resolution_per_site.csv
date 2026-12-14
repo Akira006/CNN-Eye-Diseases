@@ -1,0 +1,11 @@
+site,label,n,w_median,h_median,n_unique_res,top_res,top_res_share,ext
+A,cataract,1038,256.0,256.0,5,256x256,0.617,"{'jpg': 938, 'png': 100}"
+A,diabetic_retinopathy,1098,512.0,512.0,1,512x512,1.0,{'jpeg': 1098}
+A,glaucoma,1007,256.0,256.0,5,256x256,0.596,"{'jpg': 906, 'png': 101}"
+A,normal,1074,512.0,512.0,1,512x512,1.0,{'jpg': 1074}
+B,diabetic_retinopathy,357,1389.0,1391.0,133,1389x1391,0.12,"{'png': 305, 'tif': 52}"
+B,glaucoma,119,1389.0,1391.0,40,1389x1391,0.168,{'png': 119}
+B,normal,490,1390.0,1392.0,137,1389x1391,0.102,"{'png': 433, 'tif': 57}"
+C,diabetic_retinopathy,1509,2004.0,1690.0,1,2004x1690,1.0,{'jpg': 1509}
+C,glaucoma,1349,2004.0,1690.0,1,2004x1690,1.0,{'jpg': 1349}
+C,normal,1024,2004.0,1690.0,1,2004x1690,1.0,{'jpg': 1024}
