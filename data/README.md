@@ -22,7 +22,9 @@ Dataset **tidak** disimpan di repo. Semua training berjalan di Kaggle dengan dat
 
 **C — Faridpur**
 - Pakai folder **Original** saja (abaikan folder augmented ±16k gambar).
-- Tidak ada di Kaggle sebagai dataset resmi → download dari Mendeley, upload folder Original (3 kelas di atas) sebagai **private Kaggle dataset**.
+- Tidak ada di Kaggle sebagai dataset resmi → download **Original Dataset.zip** dari Mendeley.
+- Zip asli **tidak bisa langsung di-upload ke Kaggle**: folder `Central Serous Chorioretinopathy [Color Fundus]` memakai karakter `[ ]` yang ditolak Kaggle.
+  Solusi: buat zip berisi 3 folder yang dipakai saja → `eye-disease-faridpur-original_3class.zip` (Diabetic Retinopathy 1.509, Glaucoma 1.349, Healthy 1.024 = 3.882 gambar), upload sebagai **private Kaggle dataset** dengan nama yang mengandung `faridpur` (mis. `eye-disease-faridpur-original`).
 - Studi lain menemukan grup duplikat dengan label berbeda → dedup wajib.
 - Tidak punya kelas cataract → menghasilkan *label skew* alami di skenario FL.
 
