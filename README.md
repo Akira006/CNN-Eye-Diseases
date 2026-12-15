@@ -43,7 +43,7 @@ docs/        Brief tugas, contribution log
 | 02 | `notebooks/02_prepare_ABC_dedup_split.ipynb` | Harmonisasi label ke 4 kelas A, dedup lintas site (MD5 + korelasi pola pembuluh), split per site, zero-shot model A ke B/C | ✅ |
 | 03 | `notebooks/03_singlesite_vs_pooled.ipynb` | Single-site A/B/C (lower bound) vs pooled A+B+C (upper bound), evaluasi lintas site | ✅ |
 | 04 | `notebooks/04_federated_fedavg.ipynb` | Federated Learning (FedAvg & FedProx) dengan A, B, C sebagai client, gap closed vs notebook 03 | ✅ |
-| 05 | `notebooks/05_fl_convergence.ipynb` | Eksperimen tambahan: FedAvg sampai konvergen (maks 100 round, patience 10), dibandingkan dengan FL 30 round & pooled | ⏳ |
+| 05 | `notebooks/05_fl_convergence.ipynb` | Eksperimen tambahan: FedAvg sampai konvergen (maks 100 round, patience 10), dibandingkan dengan FL 30 round & pooled | ✅ |
 
 ---
 
@@ -130,6 +130,19 @@ Sumber: `outputs/04_federated_fedavg/results/summary_all_settings_macro_f1.csv` 
 
 \*Gap closed = (FL − single) / (pooled − single) pada rata-rata macro-F1 per site. Gap closed per site tidak dipakai karena di site A & C pooled ≈ single (penyebut ≈ 0).
 Recall cataract di test A: FedAvg 0.867, FedProx 0.873 (pooled 0.954). Komunikasi ±2.9 GB per run 30 round. Model FL terbaik → `app/models/04/best_model_for_app.pt`.
+
+### Notebook 05 — FedAvg sampai konvergen (eksperimen tambahan)
+Sumber: `outputs/05_fl_convergence/results/summary_all_settings_incl_04.csv` & `convergence_summary.csv`. Maks 100 round, early stopping patience 10, 3 seed. Budget > pooled → *upper estimate*, bukan hasil utama.
+
+| Training | Test A | Test B | Test C | **Rata-rata per site** | Gap closed |
+|---|---|---|---|---|---|
+| FedAvg 30 round (04) | 0.832 ± 0.048 | 0.623 ± 0.058 | 0.825 ± 0.024 | 0.760 ± 0.006 | 64.1 % |
+| FedAvg sampai konvergen (05) | 0.858 ± 0.036 | 0.660 ± 0.028 | 0.845 ± 0.012 | **0.788 ± 0.020** | **71.7 %** |
+| pooled | 0.912 ± 0.014 | 0.847 ± 0.004 | 0.914 ± 0.014 | 0.891 ± 0.009 | 100 % |
+
+- Semua run berhenti sendiri di round 28–45 (round terbaik 18, 29, 35); val plateau ±0.80–0.82 sejak ±round 20. Hanya 1/3 seed yang val-nya naik setelah round 30 (+0.013).
+- Selisih vs FedAvg 30 round (paired per seed): +0.028 rata-rata per site, tapi tidak signifikan (paired t-test, n = 3, p = 0.19). Sebagian kenaikan berasal dari seed 123 yang di notebook 04 berhenti terlalu dini (round 16).
+- Kesimpulan: training lebih lama hanya menutup sedikit gap; sisa gap ke pooled (±0.10) lebih disebabkan heterogenitas data antar site (non-IID), terutama site B (recall normal di B hanya 0.51, normal di B banyak lari ke DR & glaucoma).
 
 ---
 
