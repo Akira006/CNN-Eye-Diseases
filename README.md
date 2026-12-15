@@ -19,7 +19,7 @@ Project ini membangun dan mengevaluasi model CNN untuk klasifikasi penyakit mata
 
 Pertanyaan utama tahap 2: *seberapa dekat performa FL dengan pooled training, dan apakah FL lebih baik daripada training di satu site saja?*
 
-Detail desain & protokol evaluasi notebook 03–04: [`docs/experiments_03_04.md`](docs/experiments_03_04.md).
+Detail desain & protokol evaluasi notebook 03–05: [`docs/experiments_03_04.md`](docs/experiments_03_04.md).
 
 ---
 
@@ -43,6 +43,7 @@ docs/        Brief tugas, contribution log
 | 02 | `notebooks/02_prepare_ABC_dedup_split.ipynb` | Harmonisasi label ke 4 kelas A, dedup lintas site (MD5 + korelasi pola pembuluh), split per site, zero-shot model A ke B/C | ✅ |
 | 03 | `notebooks/03_singlesite_vs_pooled.ipynb` | Single-site A/B/C (lower bound) vs pooled A+B+C (upper bound), evaluasi lintas site | ✅ |
 | 04 | `notebooks/04_federated_fedavg.ipynb` | Federated Learning (FedAvg & FedProx) dengan A, B, C sebagai client, gap closed vs notebook 03 | ✅ |
+| 05 | `notebooks/05_fl_convergence.ipynb` | Eksperimen tambahan: FedAvg sampai konvergen (maks 100 round, patience 10), dibandingkan dengan FL 30 round & pooled | ⏳ |
 
 ---
 

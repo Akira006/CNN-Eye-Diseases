@@ -34,7 +34,7 @@ Budget dibuat setara: pooled 30 epoch ≈ FL 30 round × 1 epoch lokal (tiap gam
 - **Matriks lintas site**: setiap model dites di test A, B, dan C.
 - **Metrik utama: rata-rata macro-F1 per site** (macro-F1 atas kelas yang ada di site itu; A: 4, B & C: 3). Pelengkap: macro-F1 test gabungan, ROC-AUC, recall/specificity per kelas.
 - **Analisis cataract**: recall cataract di test A + porsi prediksi "cataract" yang salah di B/C.
-- **Gap closed** (per site X): (FL − single_X) / (pooled − single_X), dihitung di test X. 100% = FL menyamai pooled; 0% = FL tidak lebih baik dari training sendiri.
+- **Gap closed** (metrik utama): (FL − rata-rata single-site) / (pooled − rata-rata single-site), dihitung pada rata-rata macro-F1 per site. 100% = FL menyamai pooled; 0% = FL tidak lebih baik dari training sendiri. Versi per site hanya dihitung kalau pooled − single_X > 0.02 (di A & C pooled ≈ single sehingga rasio per site meledak).
 
 ## Ekspektasi
 single-site < FL ≤ pooled. FL bisa jatuh di bawah single-site kalau non-IID-nya parah (mis. B & C menarik model global menjauh dari cataract) — itu temuan, bukan kegagalan.
@@ -44,3 +44,11 @@ single-site < FL ≤ pooled. FL bisa jatuh di bawah single-site kalau non-IID-ny
 - ODC (optic disc cupping) dipakai sebagai proxy glaucoma.
 - Dataset A diduga berisi augmentasi (flip/noise); audit kebocoran split A (1,6%) adalah batas bawah → skor absolut test A mungkin optimistis. Perbandingan antar setting tetap adil karena test set sama.
 - FL disimulasikan di satu mesin; FedAvg tanpa differential privacy/secure aggregation = *privacy-preserving secara arsitektur*, bukan jaminan privasi.
+
+## Eksperimen tambahan — notebook 05 (FL sampai konvergen)
+- Motivasi: di notebook 04, 4 dari 6 run mencapai val terbaik di round 22–27 dari 30 → FL mungkin belum konvergen.
+- Setting `fedavg_long`: identik FedAvg notebook 04, kecuali maks 100 round, cosine LR sepanjang 100 round, early stopping patience 10 round.
+- Local epochs tetap 1 → satu-satunya variabel yang berubah adalah jumlah round (local epoch lebih besar menambah client drift di data non-IID dan akan mengacaukan perbandingan).
+- Budget training > pooled → dilaporkan sebagai *upper estimate* FedAvg / ablation, bukan pengganti hasil utama notebook 04.
+- Output: `convergence_summary.csv` (round terbaik, kenaikan val setelah round 30), `convergence_val_curves.png`, tabel gabungan semua setting + gap closed.
+- Interpretasi: naik jelas → sebagian gap FL vs pooled karena kecepatan konvergensi; hampir sama → gap karena heterogenitas data antar site.
