@@ -42,7 +42,7 @@ docs/        Brief tugas, contribution log
 | 01 | `notebooks/01_datasetA_centralized.ipynb` | Dataset A: audit, dedup, group-aware split, eksperimen E1–E5, Grad-CAM, export model | ✅ |
 | 02 | `notebooks/02_prepare_ABC_dedup_split.ipynb` | Harmonisasi label ke 4 kelas A, dedup lintas site (MD5 + korelasi pola pembuluh), split per site, zero-shot model A ke B/C | ✅ |
 | 03 | `notebooks/03_singlesite_vs_pooled.ipynb` | Single-site A/B/C (lower bound) vs pooled A+B+C (upper bound), evaluasi lintas site | ✅ |
-| 04 | `notebooks/04_federated_fedavg.ipynb` | Federated Learning (FedAvg & FedProx) dengan A, B, C sebagai client, gap closed vs notebook 03 | ⏳ |
+| 04 | `notebooks/04_federated_fedavg.ipynb` | Federated Learning (FedAvg & FedProx) dengan A, B, C sebagai client, gap closed vs notebook 03 | ✅ |
 
 ---
 
@@ -116,6 +116,19 @@ Sumber: `outputs/03_singlesite_vs_pooled/results/summary_cross_site_macro_f1.csv
 | pooled | 0.912 ± 0.014 | 0.847 ± 0.004 | 0.914 ± 0.014 | **0.891 ± 0.009** |
 
 Model pooled terbaik → `app/models/03/best_model_for_app.pt`.
+
+### Notebook 04 — Federated Learning (client A, B, C)
+Sumber: `outputs/04_federated_fedavg/results/summary_all_settings_macro_f1.csv` & `gap_closed_corrected.csv`. 30 round × 1 epoch lokal (budget = pooled), 3 seed.
+
+| Training | Test A | Test B | Test C | **Rata-rata per site** | Gap closed* |
+|---|---|---|---|---|---|
+| single-site (rata-rata 3 model) | – | – | – | 0.526 | 0 % |
+| FedAvg | 0.832 ± 0.048 | 0.623 ± 0.058 | 0.825 ± 0.024 | **0.760 ± 0.006** | **64.1 %** |
+| FedProx (μ = 0.01) | 0.830 ± 0.046 | 0.643 ± 0.049 | 0.818 ± 0.021 | **0.764 ± 0.005** | **65.1 %** |
+| pooled | 0.912 ± 0.014 | 0.847 ± 0.004 | 0.914 ± 0.014 | 0.891 ± 0.009 | 100 % |
+
+\*Gap closed = (FL − single) / (pooled − single) pada rata-rata macro-F1 per site. Gap closed per site tidak dipakai karena di site A & C pooled ≈ single (penyebut ≈ 0).
+Recall cataract di test A: FedAvg 0.867, FedProx 0.873 (pooled 0.954). Komunikasi ±2.9 GB per run 30 round. Model FL terbaik → `app/models/04/best_model_for_app.pt`.
 
 ---
 
