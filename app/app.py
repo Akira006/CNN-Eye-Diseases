@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 import torch
 from PIL import Image, UnidentifiedImageError
 
@@ -33,6 +34,20 @@ SHORT = {'cataract': 'Cataract', 'diabetic_retinopathy': 'DR', 'glaucoma': 'Glau
 
 st.set_page_config(page_title='Klasifikasi Penyakit Mata', layout='wide')
 torch.set_num_threads(2)
+
+# Tema default dark. Streamlit sendiri hanya mengikuti setelan sistem dan menulis "System" ke browser saat load,
+# jadi kunjungan pertama (belum ada penanda) dipaksa ke Dark lalu halaman dimuat ulang sekali. Setelah itu pengguna
+# bebas pindah ke Light atau System lewat menu titik tiga di kanan atas (Settings), dan pilihannya tidak ditimpa lagi.
+components.html("""<script>
+try {
+  const w = window.parent;
+  if (w.localStorage.getItem('eye_app_theme_init') === null) {
+    w.localStorage.setItem('eye_app_theme_init', '1');
+    w.localStorage.setItem('stActiveTheme-' + w.location.pathname + '-v2', JSON.stringify('Dark'));
+    w.location.reload();
+  }
+} catch (e) {}
+</script>""", height=0)
 
 
 @st.cache_resource(show_spinner='Memuat model...')

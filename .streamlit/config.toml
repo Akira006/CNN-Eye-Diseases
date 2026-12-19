@@ -4,11 +4,20 @@ maxUploadSize = 15
 [browser]
 gatherUsageStats = false
 
-# Tema terang dengan warna dasar hangat dan satu aksen teal.
 [theme]
-base = "light"
+base = "dark"
+font = "sans serif"
+
+# Light: latar putih hangat, aksen teal.
+[theme.light]
 primaryColor = "#0f6e6e"
 backgroundColor = "#fbfaf7"
 secondaryBackgroundColor = "#f1efe9"
 textColor = "#1d2733"
-font = "sans serif"
+
+# Dark: biru-abu gelap, aksen teal terang. Ini tema default (lihat app/app.py).
+[theme.dark]
+primaryColor = "#4fd1c5"
+backgroundColor = "#11181f"
+secondaryBackgroundColor = "#1a242d"
+textColor = "#e8edf2"

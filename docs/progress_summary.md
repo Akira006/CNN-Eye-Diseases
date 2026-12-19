@@ -180,7 +180,6 @@ Pesan utama untuk report dan video:
 | Model untuk app | `app/models/01` (E3, dataset A), `app/models/03` (**pooled, rekomendasi untuk app**), `app/models/04` (FL terbaik) |
 | Detail dataset & lisensi | `data/README.md` |
 | Detail protokol eksperimen 03–05 | `docs/experiments_03_04.md` |
-| Brief tugas | `docs/brief_COMP6826001_Final_Project.docx` |
 | Log kontribusi (wajib di appendix report) | `docs/contribution_log.md` |
 
 Dataset **nggak** ada di git (lihat `data/README.md` untuk link download).
