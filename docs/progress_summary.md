@@ -1,7 +1,9 @@
-# Progress Final Project — Eye Disease Classification (sampai tahap perbandingan training)
+# Progress Final Project: Eye Disease Classification (sampai app Streamlit)
 
-**COMP6826001 Deep Learning — BINUS University**
-Status per 15 Desember 2026: **semua eksperimen training selesai (notebook 01–05)**. Yang tersisa: app, report, video.
+**COMP6826001 Deep Learning, BINUS University**
+Status per 19 Desember 2026: **semua eksperimen training (notebook 01–05) dan app Streamlit selesai**. Yang tersisa: pastikan deploy jalan, report, video.
+
+> **Baru sejak update 15 Desember:** bagian 8 (app Streamlit: fitur, dokumentasi kode, hasil uji, cara jalanin dan deploy), lokasi file app di bagian 7, dan daftar to-do yang diperbarui di bagian 9.
 
 Dokumen ini buat teman kelompok yang belum ikut dari awal: apa yang sudah dikerjakan, kenapa diputuskan begitu, hasilnya apa, dan apa artinya. Detail teknis lengkap ada di [`README.md`](../README.md), [`data/README.md`](../data/README.md), dan [`docs/experiments_03_04.md`](experiments_03_04.md).
 
@@ -9,7 +11,7 @@ Dokumen ini buat teman kelompok yang belum ikut dari awal: apa yang sudah dikerj
 
 ## 1. Ringkasan satu paragraf
 
-Kita membangun CNN untuk mengklasifikasi citra fundus retina ke 4 kelas (`cataract`, `diabetic_retinopathy`, `glaucoma`, `normal`). Di tahap 1, dengan satu dataset (A), **EfficientNet-B0 fine-tune** jauh lebih bagus dari CNN scratch (macro-F1 0.930 vs 0.839). Tapi waktu model itu dites ke dataset dari sumber lain (B dan C), skornya **anjlok ke ±0.3**. Artinya model yang dilatih di satu sumber data nggak bisa dipakai di tempat lain. Di tahap 2 kita bandingkan tiga cara training dengan 3 dataset: **single-site** (tiap site latih sendiri), **pooled** (semua data digabung), dan **Federated Learning** (site kolaborasi tanpa berbagi data). Hasilnya: pooled paling bagus (0.891), FL ada di tengah (0.760–0.788, menutup ±64–72% gap), dan single-site paling jelek (±0.52).
+Kita membangun CNN untuk mengklasifikasi citra fundus retina ke 4 kelas (`cataract`, `diabetic_retinopathy`, `glaucoma`, `normal`). Di tahap 1, dengan satu dataset (A), **EfficientNet-B0 fine-tune** jauh lebih bagus dari CNN scratch (macro-F1 0.930 vs 0.839). Tapi waktu model itu dites ke dataset dari sumber lain (B dan C), skornya **anjlok ke ±0.3**. Artinya model yang dilatih di satu sumber data nggak bisa dipakai di tempat lain. Di tahap 2 kita bandingkan tiga cara training dengan 3 dataset: **single-site** (tiap site latih sendiri), **pooled** (semua data digabung), dan **Federated Learning** (site kolaborasi tanpa berbagi data). Hasilnya: pooled paling bagus (0.891), FL ada di tengah (0.760–0.788, menutup ±64–72% gap), dan single-site paling jelek (±0.52). Model pooled sekarang dipakai di **app Streamlit** untuk demo prediksi dan Grad-CAM.
 
 ---
 
@@ -52,7 +54,7 @@ Kita membangun CNN untuk mengklasifikasi citra fundus retina ke 4 kelas (`catara
 
 Semua notebook jalan di **Kaggle (GPU)**. Output (CSV, JSON, figure) ada di `outputs/<nomor notebook>/`, model terbaik di `app/models/<nomor>/`.
 
-### Notebook 01 — Dataset A saja (`01_datasetA_centralized.ipynb`)
+### Notebook 01: Dataset A saja (`01_datasetA_centralized.ipynb`)
 **Tujuan:** pilih arsitektur dan setting training terbaik.
 
 Langkah:
@@ -75,7 +77,7 @@ Langkah:
 
 ⚠️ **Temuan penting (shortcut risk):** di dataset A, **semua** gambar DR dan normal berukuran 512×512, sedangkan cataract dan glaucoma kebanyakan 256×256, dan format filenya juga beda per kelas. Jadi model *bisa saja* mengenali sumber gambar, bukan penyakit. Ini yang mendorong tahap 2.
 
-### Notebook 02 — Siapkan data A + B + C (`02_prepare_ABC_dedup_split.ipynb`)
+### Notebook 02: Siapkan data A + B + C (`02_prepare_ABC_dedup_split.ipynb`)
 **Tujuan:** gabungkan tiga dataset dengan bersih dan adil.
 
 - Harmonisasi label ke 4 kelas A (MuReD dibaca dari CSV label, kelas lain dibuang).
@@ -90,7 +92,7 @@ Langkah:
 
 Model A memprediksi 88% gambar B sebagai DR. **Model single-site nggak generalize ke sumber lain**, dan ini motivasi utama untuk training multi-site.
 
-### Notebook 03 — Single-site vs Pooled (`03_singlesite_vs_pooled.ipynb`)
+### Notebook 03: Single-site vs Pooled (`03_singlesite_vs_pooled.ipynb`)
 **Tujuan:** ukur batas bawah dan batas atas. Setting training = E3, 3 seed, dan setiap model dites di **ketiga** test set.
 
 | Model dilatih di | Test A | Test B | Test C | **Rata-rata per site** |
@@ -102,7 +104,7 @@ Model A memprediksi 88% gambar B sebagai DR. **Model single-site nggak generaliz
 
 **Kesimpulan:** tiap model single-site cuma jago di site-nya sendiri. Pooled bagus di semua site dan hampir nggak kehilangan performa di A (0.912 vs 0.929). Recall cataract di A tetap tinggi (0.954), padahal B dan C nggak punya cataract.
 
-### Notebook 04 — Federated Learning (`04_federated_fedavg.ipynb`)
+### Notebook 04: Federated Learning (`04_federated_fedavg.ipynb`)
 **Tujuan:** kalau data nggak boleh digabung, seberapa dekat FL ke pooled?
 
 - Simulasi FL manual di PyTorch, dengan A, B, C sebagai 3 client.
@@ -125,7 +127,7 @@ Model A memprediksi 88% gambar B sebagai DR. **Model single-site nggak generaliz
 
 *Catatan:* gap closed sempat dihitung per site dan angkanya aneh (+591%, −132%) karena di A dan C pooled ≈ single (penyebutnya hampir nol). Sudah dikoreksi jadi gap closed pada **rata-rata per site** (`gap_closed_corrected.csv`).
 
-### Notebook 05 — FL sampai konvergen (`05_fl_convergence.ipynb`, eksperimen tambahan)
+### Notebook 05: FL sampai konvergen (`05_fl_convergence.ipynb`, eksperimen tambahan)
 **Pertanyaan:** di notebook 04, sebagian run mencapai val terbaik di round 22–27. Jangan-jangan FL cuma belum konvergen?
 
 - FedAvg dengan maksimal 100 round, berhenti otomatis kalau val nggak naik 10 round berturut-turut. Setting lain sama persis dengan 04, termasuk local epoch tetap 1 supaya cuma satu variabel yang berubah.
@@ -181,21 +183,130 @@ Pesan utama untuk report dan video:
 | Detail dataset & lisensi | `data/README.md` |
 | Detail protokol eksperimen 03–05 | `docs/experiments_03_04.md` |
 | Log kontribusi (wajib di appendix report) | `docs/contribution_log.md` |
+| Kode app | `app/app.py` (UI), `app/inference.py` (preprocessing, prediksi, Grad-CAM) |
+| Contoh gambar di app | `app/samples/` (sumber dan lisensi di `samples.csv`, dibuat dengan `app/make_samples.py`) |
+| Panduan app dan deploy | `app/README.md` |
+| Tema app (light dan dark) | `.streamlit/config.toml` |
 
 Dataset **nggak** ada di git (lihat `data/README.md` untuk link download).
 
 ---
 
-## 8. Yang masih harus dikerjakan
+## 8. Application (Streamlit)
+
+Status: **app selesai dan sudah dites di lokal.** Deploy ke Streamlit Community Cloud sedang diproses. Link app: `[isi setelah deploy berhasil]`.
+
+### Kenapa Streamlit
+- Brief minta prototipe fungsional dengan UI, deploy nggak wajib. Streamlit cukup satu file Python, nggak perlu bikin API backend terpisah seperti FastAPI.
+- Bisa di-hosting gratis lewat Streamlit Community Cloud langsung dari repo GitHub (repo kita public). Hugging Face Spaces sempat dipertimbangkan, tapi waktu dicek (Desember 2026) Streamlit di sana harus lewat Docker SDK dan opsi gratisnya terbatas.
+- Model yang dipakai: **pooled** (`app/models/03/best_model_for_app.pt`), karena paling bagus di semua site (0.891).
+
+### Fitur
+
+| Tab | Isi |
+|---|---|
+| **Prediksi** | Upload gambar (JPG, PNG, TIF, BMP, maks. 15 MB) atau pilih dari **20 contoh test set** A, B, C (nggak pernah dipakai training). Hasil: kelas, confidence, label asli (kalau pakai contoh), penjelasan singkat kelas, probabilitas 4 kelas, dan **Grad-CAM** yang bisa dipilih per kelas plus persentase atensi di luar retina. |
+| **Hasil eksperimen** | Ringkasan tiga angka (single-site 0.52, FL 0.76 sampai 0.79, pooled 0.89), tabel notebook 01, zero-shot notebook 02, perbandingan semua setting notebook 03–05, dan figure. |
+| **Tentang model** | Model, dataset dan lisensi, keterbatasan. |
+
+Pengaman yang ada di app:
+- Disclaimer bahwa ini bukan alat diagnosis medis.
+- Peringatan kalau model kurang yakin (confidence < 60% atau selisih kelas pertama dan kedua < 20 poin).
+- Peringatan kalau gambar kemungkinan bukan citra fundus (hampir seluruhnya gelap, warna nggak dominan merah/oranye, atau hampir grayscale).
+- Error yang jelas untuk file terlalu besar atau file yang bukan gambar.
+- Catatan otomatis kalau atensi Grad-CAM di luar retina > 30% (indikasi shortcut learning).
+
+Tampilan: default **dark mode**. Bisa ganti ke Light atau System lewat menu titik tiga di kanan atas, lalu **Settings**. Pilihannya tersimpan di browser.
+
+### Preprocessing sama persis dengan training
+Crop border hitam (threshold 10) → pad jadi persegi → resize 256 → JPEG q95 → resize 224 → normalisasi ImageNet. Kodenya di `app/inference.py`. Ini penting: kalau beda sedikit saja, hasil app bisa nggak cocok dengan angka di notebook.
+
+### Dokumentasi kode app
+
+**Struktur folder**
+
+```
+app/
+├── app.py            # UI Streamlit (3 tab). Entry point untuk deploy.
+├── inference.py      # Logika model: load checkpoint, preprocessing, prediksi, Grad-CAM, cek fundus.
+├── make_samples.py   # Script sekali jalan untuk mengambil contoh gambar dari test split.
+├── requirements.txt  # Dependency app (torch versi CPU supaya ringan).
+├── README.md         # Panduan app dan deploy.
+├── models/
+│   ├── 01/best_model_for_app.pt   # E3, dilatih di dataset A saja (notebook 01)
+│   ├── 03/best_model_for_app.pt   # Pooled A+B+C (notebook 03), DIPAKAI di app
+│   └── 04/best_model_for_app.pt   # FL terbaik (notebook 04)
+└── samples/          # 20 gambar contoh + samples.csv (site, label, file asli, sumber, lisensi)
+.streamlit/config.toml  # Batas upload 15 MB, tema light dan dark.
+```
+
+**Alur satu prediksi**
+
+```
+gambar (upload / contoh)
+  → fundus_check()           peringatan kalau sepertinya bukan fundus
+  → preprocess()             crop_fundus() → jpeg_roundtrip() → resize 224 → normalisasi ImageNet
+  → predict_with_gradcam()   softmax 4 kelas + Grad-CAM untuk kelas terpilih
+  → overlay_cam()            heatmap ditimpa ke gambar 224×224
+  → cam_outside_ratio()      persentase atensi di luar area retina
+```
+
+**`app/inference.py`** (bisa di-import tanpa Streamlit, misalnya untuk testing atau notebook)
+
+| Fungsi | Input → Output | Keterangan |
+|---|---|---|
+| `load_model(path)` | path `.pt` → `(model, meta)` | Bangun EfficientNet-B0 (torchvision, tanpa weight ImageNet), ganti `classifier[1]` jadi `Linear(…, 4)`, load `state_dict`, set `eval()`. `meta` = isi checkpoint selain weight. |
+| `crop_fundus(img, thr=10, size=256)` | PIL → PIL 256×256 | Buang border hitam (piksel dengan nilai maks ≤ 10), pad jadi persegi, resize. |
+| `jpeg_roundtrip(img, quality=95)` | PIL → PIL | Simpan dan buka ulang sebagai JPEG q95, meniru cache gambar waktu training. |
+| `preprocess(img, meta)` | PIL → `(tensor 1×3×224×224, PIL 224)` | Gabungan langkah di atas + normalisasi pakai mean/std dari checkpoint. Gambar 224 dipakai untuk tampilan Grad-CAM. |
+| `fundus_check(img)` | PIL → list pesan | Heuristik sederhana: porsi piksel gelap, dominasi warna merah, saturasi HSV. Bukan classifier, cuma peringatan. |
+| `predict_with_gradcam(model, x, target=None)` | tensor → `(probs, cam 7×7, idx kelas)` | Hook di `model.features[-1]` (conv terakhir). Bobot channel = rata-rata gradien, CAM = ReLU(Σ bobot × aktivasi), dinormalisasi 0–1. `target=None` berarti kelas dengan probabilitas tertinggi. |
+| `overlay_cam(img224, cam, alpha=0.45)` | → PIL | Resize CAM ke 224, colormap JET, blend dengan OpenCV. |
+| `cam_outside_ratio(img224, cam)` | → float 0–1 | Porsi total atensi yang jatuh di piksel background (bukan retina). |
+| `list_samples(sample_dir)` | → list dict | Baca `samples/samples.csv`. |
+| `CLASS_INFO` | dict | Nama tampilan + penjelasan singkat tiap kelas (bahasa Indonesia). |
+
+**Format checkpoint** (`best_model_for_app.pt`, dibuat di notebook): dict dengan `state_dict`, `classes` (urutan 4 kelas), `mean`/`std` ImageNet, `cache_size` 256, `img_size` 224, `crop_threshold` 10, plus info `arch`, `mode`, `exp`, `tag` (`pooled_s123`, seed 123), `val_score` (0.908), `test_mean_per_site_f1` (0.901), dan `test_macro_f1` (0.925). Karena semua parameter preprocessing ikut tersimpan, app nggak perlu hard-code angka itu.
+
+**`app/app.py`**
+- Konstanta di atas file: `MODEL_PATH`, `LOW_CONF = 0.60`, `LOW_MARGIN = 0.20`, `HIGH_OUTSIDE = 0.30`, `MAX_UPLOAD_MB = 15`. Ubah di sini kalau mau ganti model atau ambang peringatan.
+- `get_model()` pakai `@st.cache_resource`, jadi model cuma di-load sekali per server, bukan tiap klik.
+- `get_samples()` dan `thumbnail()` pakai `@st.cache_data`.
+- Contoh yang dipilih disimpan di `st.session_state['sample_file']` supaya nggak hilang saat app rerun.
+- Kalau user pilih kelas lain di dropdown Grad-CAM, `predict_with_gradcam()` dipanggil ulang dengan `target` kelas itu.
+- Tab hasil membaca CSV dan PNG langsung dari folder `outputs/`, jadi angka di app selalu sama dengan hasil notebook. Kalau file-nya nggak ada, app menampilkan keterangan, bukan error.
+- Default dark mode diatur lewat skrip kecil (`components.html`) yang menyimpan pilihan "Dark" di localStorage browser pada kunjungan pertama, karena Streamlit sendiri nggak punya opsi "default dark" (bawaannya ikut setelan sistem).
+
+**`app/make_samples.py`**: ambil 2 gambar per kelas per site dari **test split** (`splits_ABC.csv`), perkecil (sisi terpanjang ≤ 1024 px), simpan sebagai JPG + `samples.csv`. Argumen: `--a-dir`, `--b-dir`/`--b-zip`, `--c-dir`, `--n`, `--seed`. Site tanpa path dilewati. B dan C nggak punya cataract, jadi totalnya 20 gambar.
+
+### Hasil pengujian
+- Semua 20 contoh, ketiga tab, ganti kelas Grad-CAM, dan mode upload sudah diklik: **jalan tanpa error**.
+- **19 dari 20 contoh diprediksi benar.** Yang salah: `C_glaucoma_1`, diprediksi normal dengan confidence 96.6%. Contoh ini sengaja tetap ditampilkan supaya kelihatan model bisa salah walaupun yakin.
+- Inference ±0.1 detik per gambar di CPU.
+- **Temuan untuk report:** satu contoh cataract dari dataset A punya atensi Grad-CAM di luar retina sampai **54%**, contoh A lain 4–22%, sedangkan contoh B dan C cuma 1–6%. Ini mendukung dugaan shortcut learning di dataset A (lihat temuan di notebook 01).
+
+### Cara jalanin di lokal
+Dari root repo:
+
+```bash
+pip install -r app/requirements.txt
+streamlit run app/app.py
+```
+
+### Cara deploy (Streamlit Community Cloud)
+1. Buka share.streamlit.io, pilih **Create app**.
+2. Repo `Akira006/CNN-Eye-Diseases`, branch `main`, **Main file path** `app/app.py`.
+3. **Advanced settings**: Python 3.12.
+4. Kalau build gagal karena instalasi torch, ganti tiga baris torch di `app/requirements.txt` jadi `torch` dan `torchvision` biasa (detail di `app/README.md`).
+
+---
+
+## 9. Yang masih harus dikerjakan
 
 Bobot dari brief: **Application 40% · Report 40% · Video 20%**.
 
-1. **Application (Streamlit)**
-   - Upload gambar fundus → preprocessing yang **identik** dengan training (crop border hitam → pad persegi → resize 256 → 224, normalisasi ImageNet) → prediksi 4 kelas + probabilitas + Grad-CAM.
-   - Model default: pooled (`app/models/03`). Opsional: pilihan model untuk membandingkan model A / pooled / FL.
-   - Validasi input (bukan gambar fundus, file rusak), disclaimer medis.
-2. **Report (10–15 halaman, IEEE/APA)**: pendahuluan, dataset, metodologi (dedup, split, E1–E5, FL), hasil (tabel di atas), analisis (shortcut, non-IID, site B, cataract), keterbatasan, kesimpulan, appendix kontribusi.
-3. **Video (< 5 menit)**: masalah → data → hasil utama (grafik bagian 5) → demo app.
-4. **Contribution log**: tiap anggota isi kontribusinya di `docs/contribution_log.md`.
+- **Application**: app sudah selesai. Sisa: pastikan deploy jalan, lalu taruh link app di `README.md`.
+- **Report** (10–15 halaman, IEEE/APA, appendix kontribusi) dan **PPT/video** (< 5 menit): semua bahan ada di dokumen ini. Angka dan tabel di bagian 3–5, keterbatasan di bagian 6, figure di `outputs/<notebook>/figures/`, detail app di bagian 8. Screenshot app bisa diambil dari app yang sudah jalan.
+- **Contribution log**: tiap anggota isi kontribusinya di `docs/contribution_log.md`.
 
 Deadline: Minggu, minggu ke-14, 23:59 WIB (telat −10%/hari). Kode dari luar wajib dicantumkan sumbernya.
