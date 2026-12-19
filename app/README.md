@@ -1,6 +1,6 @@
-# App — Eye Disease Classifier (Streamlit)
+# App Streamlit: klasifikasi penyakit mata
 
-Prototipe aplikasi untuk Final Project COMP6826001. Upload citra fundus retina (atau pilih contoh) → prediksi 4 kelas
+Prototipe aplikasi untuk Final Project COMP6826001. Upload citra fundus retina (atau pilih contoh) lalu lihat prediksi 4 kelas
 (cataract, diabetic retinopathy, glaucoma, normal) + probabilitas + Grad-CAM.
 
 > ⚠️ Bukan alat diagnosis medis.
@@ -11,7 +11,7 @@ Prototipe aplikasi untuk Final Project COMP6826001. Upload citra fundus retina (
   kemungkinan bukan citra fundus (cek heuristik warna/kecerahan).
 - **Grad-CAM** untuk kelas mana pun, plus persentase atensi di luar area retina (indikator *shortcut learning*).
 - **Contoh gambar** dari test set tiap dataset. Label aslinya ditampilkan supaya prediksi bisa dicek.
-- **Hasil eksperimen**: tabel dan grafik notebook 01–05 (dibaca dari `outputs/`).
+- **Hasil eksperimen**: ringkasan angka, tabel, dan grafik notebook 01–05 (dibaca dari `outputs/`).
 
 ## Struktur
 ```

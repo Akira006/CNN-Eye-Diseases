@@ -17,12 +17,12 @@ import torchvision
 from PIL import Image
 
 CLASS_INFO = {
-    'cataract': ('Cataract', 'Lensa mata keruh, sehingga citra fundus tampak buram/berkabut.'),
-    'diabetic_retinopathy': ('Diabetic Retinopathy', 'Kerusakan pembuluh darah retina akibat diabetes '
-                             '(mikroaneurisma, perdarahan, eksudat).'),
-    'glaucoma': ('Glaucoma', 'Kerusakan saraf optik; di fundus terlihat sebagai cupping (cekungan) optic disc '
-                 'yang membesar.'),
-    'normal': ('Normal', 'Tidak ditemukan tanda keempat kelas penyakit yang dikenali model.'),
+    'cataract': ('Cataract', 'Lensa mata keruh, sehingga citra fundus tampak buram atau berkabut.'),
+    'diabetic_retinopathy': ('Diabetic Retinopathy', 'Pembuluh darah retina rusak akibat diabetes. Di fundus '
+                             'terlihat sebagai mikroaneurisma, perdarahan, dan eksudat.'),
+    'glaucoma': ('Glaucoma', 'Saraf optik rusak. Di fundus terlihat sebagai cekungan (cupping) optic disc yang '
+                 'membesar.'),
+    'normal': ('Normal', 'Tidak ada tanda dari ketiga penyakit lain yang dikenali model.'),
 }
 
 
@@ -87,10 +87,10 @@ def fundus_check(img):
         return warnings
     r, g, b = (small[..., c][mask].mean() for c in range(3))
     if not (r > g and r > b * 1.15):
-        warnings.append('Warna gambar tidak dominan merah/oranye seperti citra fundus pada umumnya.')
+        warnings.append('Warnanya tidak didominasi merah atau oranye seperti citra fundus pada umumnya.')
     sat = cv2.cvtColor(small.astype(np.uint8), cv2.COLOR_RGB2HSV)[..., 1][mask].mean()
     if sat < 40:
-        warnings.append('Gambar terlihat hampir grayscale; model dilatih dengan citra fundus berwarna.')
+        warnings.append('Gambarnya hampir grayscale, padahal model dilatih dengan citra fundus berwarna.')
     return warnings
 
 
