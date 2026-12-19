@@ -20,6 +20,7 @@ Project ini membangun dan mengevaluasi model CNN untuk klasifikasi penyakit mata
 Pertanyaan utama tahap 2: *seberapa dekat performa FL dengan pooled training, dan apakah FL lebih baik daripada training di satu site saja?*
 
 Detail desain & protokol evaluasi notebook 03–05: [`docs/experiments_03_04.md`](docs/experiments_03_04.md).
+Ringkasan progres untuk anggota kelompok (alur, keputusan, hasil, to-do): [`docs/progress_summary.md`](docs/progress_summary.md).
 
 ---
 
@@ -28,7 +29,7 @@ Detail desain & protokol evaluasi notebook 03–05: [`docs/experiments_03_04.md`
 ```
 notebooks/   Notebook training — dijalankan di Kaggle (GPU, Internet ON)
 outputs/     Hasil yang di-download dari /kaggle/working (satu folder per notebook)
-app/         Aplikasi Streamlit (inference + Grad-CAM)
+app/         Aplikasi Streamlit (prediksi, Grad-CAM, contoh gambar, hasil eksperimen)
 data/        Dataset TIDAK di-commit — lihat data/README.md untuk link & lisensi
 report/      Proposal, figure final, laporan akhir
 video/       Naskah demo video (< 5 menit)
@@ -157,12 +158,13 @@ Sumber: `outputs/05_fl_convergence/results/summary_all_settings_incl_04.csv` & `
 
 Run yang sudah selesai otomatis di-skip kalau notebook dijalankan ulang dengan output yang sama, jadi aman kalau sesi Kaggle terputus.
 
-### App (lokal)
+### App (Streamlit)
 ```bash
 pip install -r requirements.txt
 streamlit run app/app.py
 ```
-Model disimpan per notebook di `app/models/<nomor>/best_model_for_app.pt` (contoh: `app/models/01/`).
+App memakai model **pooled** (`app/models/03/best_model_for_app.pt`): prediksi + probabilitas, Grad-CAM, contoh gambar dari test set, dan ringkasan hasil eksperimen.
+Deploy ke Streamlit Community Cloud dan cara menambah contoh gambar: lihat [`app/README.md`](app/README.md).
 
 ---
 

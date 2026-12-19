@@ -1,0 +1,10 @@
+# Dependency app Streamlit (dipakai Streamlit Community Cloud & lokal).
+# PyTorch versi CPU supaya install ringan (cukup untuk inference EfficientNet-B0).
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.6.0+cpu
+torchvision==0.21.0+cpu
+streamlit>=1.50
+pillow
+numpy
+pandas
+opencv-python-headless

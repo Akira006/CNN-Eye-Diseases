@@ -1,0 +1,21 @@
+file,site,label,original_file,source,license
+A_cataract_1.jpg,A,cataract,_158_2964657.jpg,Eye Diseases Classification (Kaggle: gunavenkatdoddi/eye-diseases-classification),ODbL 1.0
+A_cataract_2.jpg,A,cataract,_392_7918570.jpg,Eye Diseases Classification (Kaggle: gunavenkatdoddi/eye-diseases-classification),ODbL 1.0
+A_diabetic_retinopathy_1.jpg,A,diabetic_retinopathy,10945_right.jpeg,Eye Diseases Classification (Kaggle: gunavenkatdoddi/eye-diseases-classification),ODbL 1.0
+A_diabetic_retinopathy_2.jpg,A,diabetic_retinopathy,108_right.jpeg,Eye Diseases Classification (Kaggle: gunavenkatdoddi/eye-diseases-classification),ODbL 1.0
+A_glaucoma_1.jpg,A,glaucoma,_405_2674974.jpg,Eye Diseases Classification (Kaggle: gunavenkatdoddi/eye-diseases-classification),ODbL 1.0
+A_glaucoma_2.jpg,A,glaucoma,_354_7736360.jpg,Eye Diseases Classification (Kaggle: gunavenkatdoddi/eye-diseases-classification),ODbL 1.0
+A_normal_1.jpg,A,normal,3355_left.jpg,Eye Diseases Classification (Kaggle: gunavenkatdoddi/eye-diseases-classification),ODbL 1.0
+A_normal_2.jpg,A,normal,3085_left.jpg,Eye Diseases Classification (Kaggle: gunavenkatdoddi/eye-diseases-classification),ODbL 1.0
+B_diabetic_retinopathy_1.jpg,B,diabetic_retinopathy,1593.png,"MuReD (Mendeley Data, DOI 10.17632/pc4mb3h8hz.2)",CC BY 4.0
+B_diabetic_retinopathy_2.jpg,B,diabetic_retinopathy,1693.png,"MuReD (Mendeley Data, DOI 10.17632/pc4mb3h8hz.2)",CC BY 4.0
+B_glaucoma_1.jpg,B,glaucoma,1842.png,"MuReD (Mendeley Data, DOI 10.17632/pc4mb3h8hz.2)",CC BY 4.0
+B_glaucoma_2.jpg,B,glaucoma,65.png,"MuReD (Mendeley Data, DOI 10.17632/pc4mb3h8hz.2)",CC BY 4.0
+B_normal_1.jpg,B,normal,1782.png,"MuReD (Mendeley Data, DOI 10.17632/pc4mb3h8hz.2)",CC BY 4.0
+B_normal_2.jpg,B,normal,1063.png,"MuReD (Mendeley Data, DOI 10.17632/pc4mb3h8hz.2)",CC BY 4.0
+C_diabetic_retinopathy_1.jpg,C,diabetic_retinopathy,DR150.jpg,"Eye Disease Image Dataset, Faridpur (Mendeley Data, DOI 10.17632/s9bfhswzjb.1)",CC BY 4.0
+C_diabetic_retinopathy_2.jpg,C,diabetic_retinopathy,DR1416.jpg,"Eye Disease Image Dataset, Faridpur (Mendeley Data, DOI 10.17632/s9bfhswzjb.1)",CC BY 4.0
+C_glaucoma_1.jpg,C,glaucoma,Glaucoma564.jpg,"Eye Disease Image Dataset, Faridpur (Mendeley Data, DOI 10.17632/s9bfhswzjb.1)",CC BY 4.0
+C_glaucoma_2.jpg,C,glaucoma,Glaucoma427.jpg,"Eye Disease Image Dataset, Faridpur (Mendeley Data, DOI 10.17632/s9bfhswzjb.1)",CC BY 4.0
+C_normal_1.jpg,C,normal,Healthy941.jpg,"Eye Disease Image Dataset, Faridpur (Mendeley Data, DOI 10.17632/s9bfhswzjb.1)",CC BY 4.0
+C_normal_2.jpg,C,normal,Healthy669.jpg,"Eye Disease Image Dataset, Faridpur (Mendeley Data, DOI 10.17632/s9bfhswzjb.1)",CC BY 4.0

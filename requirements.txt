@@ -1,6 +1,6 @@
 # Untuk menjalankan app (Streamlit) secara lokal.
 # Training dilakukan di Kaggle (lihat notebooks/), environment Kaggle sudah punya library-nya.
-streamlit
+streamlit>=1.50
 torch
 torchvision
 pillow
