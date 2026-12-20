@@ -47,8 +47,8 @@ single-site < FL ≤ pooled. FL bisa jatuh di bawah single-site kalau non-IID-ny
 
 ## Eksperimen tambahan — notebook 05 (FL sampai konvergen)
 - Motivasi: di notebook 04, 4 dari 6 run mencapai val terbaik di round 22–27 dari 30 → FL mungkin belum konvergen.
-- Setting `fedavg_long`: identik FedAvg notebook 04, kecuali maks 100 round, cosine LR sepanjang 100 round, early stopping patience 10 round.
-- Local epochs tetap 1 → satu-satunya variabel yang berubah adalah jumlah round (local epoch lebih besar menambah client drift di data non-IID dan akan mengacaukan perbandingan).
+- Setting `fedavg_long`: identik FedAvg notebook 04, kecuali maks 100 round, cosine LR sepanjang 100 round, early stopping patience 10 round, dan **2 epoch lokal per round**.
+- Local epoch: Run pertama dengan 1 epoch lokal (cuma jumlah round yang berubah) sudah berhenti sendiri lewat early stopping, lalu notebook dijalankan ulang dengan 2 epoch lokal untuk mencari konvergensi. Yang disimpan dan dilaporkan adalah run 2 epoch lokal; hasil run 1 epoch lokal tidak disimpan. Akibatnya dua variabel berubah sekaligus (jumlah round dan epoch lokal), dan epoch lokal lebih besar bisa menambah client drift di data non-IID.
 - Budget training > pooled → dilaporkan sebagai *upper estimate* FedAvg / ablation, bukan pengganti hasil utama notebook 04.
 - Output: `convergence_summary.csv` (round terbaik, kenaikan val setelah round 30), `convergence_val_curves.png`, tabel gabungan semua setting + gap closed.
 - Interpretasi: naik jelas → sebagian gap FL vs pooled karena kecepatan konvergensi; hampir sama → gap karena heterogenitas data antar site.

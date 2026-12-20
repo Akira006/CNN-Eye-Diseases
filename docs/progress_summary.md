@@ -5,7 +5,7 @@ Status per 19 Desember 2026: **semua eksperimen training (notebook 01–05) dan 
 
 > **Baru sejak update 15 Desember:** bagian 8 (app Streamlit: fitur, dokumentasi kode, hasil uji, cara jalanin dan deploy), lokasi file app di bagian 7, dan daftar to-do yang diperbarui di bagian 9.
 
-Dokumen ini buat teman kelompok yang belum ikut dari awal: apa yang sudah dikerjakan, kenapa diputuskan begitu, hasilnya apa, dan apa artinya. Detail teknis lengkap ada di [`README.md`](../README.md), [`data/README.md`](../data/README.md), dan [`docs/experiments_03_04.md`](experiments_03_04.md).
+Dokumen ini buat teman kelompok yang belum ikut dari awal: apa yang sudah dikerjakan, kenapa diputuskan begitu, hasilnya apa, dan apa artinya. Detail lengkap (konfigurasi, angka per seed dan per kelas, riwayat keputusan, masalah dan perbaikannya) ada di [`docs/progress_detail.md`](progress_detail.md). Detail teknis lain ada di [`README.md`](../README.md), [`data/README.md`](../data/README.md), dan [`docs/experiments_03_04.md`](experiments_03_04.md).
 
 ---
 
@@ -130,7 +130,7 @@ Model A memprediksi 88% gambar B sebagai DR. **Model single-site nggak generaliz
 ### Notebook 05: FL sampai konvergen (`05_fl_convergence.ipynb`, eksperimen tambahan)
 **Pertanyaan:** di notebook 04, sebagian run mencapai val terbaik di round 22–27. Jangan-jangan FL cuma belum konvergen?
 
-- FedAvg dengan maksimal 100 round, berhenti otomatis kalau val nggak naik 10 round berturut-turut. Setting lain sama persis dengan 04, termasuk local epoch tetap 1 supaya cuma satu variabel yang berubah.
+- FedAvg dengan maksimal 100 round dan **2 epoch lokal per round**, berhenti otomatis kalau val nggak naik 10 round berturut-turut. Setting lain sama dengan 04. Run pertama dengan 1 epoch lokal (cuma jumlah round yang berubah) sudah berhenti sendiri lewat early stopping, lalu notebook dijalankan ulang dengan 2 epoch lokal untuk mencari konvergensi. Yang disimpan dan dilaporkan adalah run 2 epoch lokal; hasil run 1 epoch lokal tidak disimpan.
 
 | | Rata-rata per site | Gap closed |
 |---|---|---|
@@ -142,6 +142,7 @@ Model A memprediksi 88% gambar B sebagai DR. **Model single-site nggak generaliz
 - Semua run berhenti sendiri di round 28–45. Val sudah plateau di ±0.80–0.82 sejak ±round 20, dan cuma 1 dari 3 seed yang val-nya naik setelah round 30.
 - Kenaikan +0.028 **nggak signifikan** (paired t-test, n = 3, p = 0.19). Sebagian kenaikan datang dari seed 123 yang di notebook 04 kebetulan berhenti terlalu dini.
 - Jadi **sisa gap FL vs pooled (±0.10) terutama disebabkan heterogenitas data antar site (non-IID), bukan karena training kurang lama.** Site B tetap yang paling jelek: recall normal B cuma 0.51, banyak normal yang diprediksi DR atau glaucoma.
+- Karena jumlah round dan epoch lokal sama-sama berubah, efek keduanya nggak bisa dipisahkan.
 - Budget training di 05 lebih besar dari pooled, jadi hasil 05 dilaporkan sebagai eksperimen tambahan. **Hasil utama tetap notebook 04.**
 
 ---
