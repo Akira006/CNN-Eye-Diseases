@@ -1,7 +1,7 @@
 # Progress Final Project: Eye Disease Classification (sampai app Streamlit)
 
 **COMP6826001 Deep Learning, BINUS University**
-Status per 21 Desember 2026: **semua eksperimen training (notebook 01–06) dan app Streamlit selesai**. Notebook 07 (error analysis model app, gerbang non-fundus, biaya inferensi) juga selesai, dan gerbang non-fundus sudah aktif di app. Yang tersisa: pastikan deploy jalan, report, video.
+Status per 21 Desember 2026: **semua eksperimen training (notebook 01–06) dan app Streamlit selesai**. Notebook 07 (error analysis model app, gerbang non-fundus, biaya inferensi) juga selesai, dan gerbang non-fundus sudah aktif di app. Yang tersisa: user testing, AI Usage Log, dan technical report (lihat bagian 9).
 
 > **Baru 21 Desember:** notebook 06 (kurva training lengkap untuk bagian 12 form) dan notebook 07 (error analysis, gerbang non-fundus, biaya inferensi) di bagian 4. App sekarang menolak gambar non-fundus (bagian 8).
 >
@@ -253,7 +253,7 @@ Urutan rata-rata macro-F1 per site:
 
 **single-site (±0.52) < FedAvg/FedProx 30 round (±0.76) < FedAvg konvergen 2 epoch lokal (0.79) < FedAvg konvergen 10 epoch lokal (0.80) < pooled (0.89)**
 
-Pesan utama untuk report dan video:
+Pesan utama untuk report:
 1. Model yang dilatih di satu sumber data **nggak bisa dipercaya** di sumber lain (zero-shot ±0.3).
 2. Menggabungkan data (pooled) menyelesaikan masalah itu, tapi di dunia nyata sering nggak boleh.
 3. FL memberi sebagian besar manfaat pooled (±64–76% gap tertutup, tergantung lama training) **tanpa memindahkan data pasien**, dengan harga: site kecil (B) dan kelas yang cuma ada di satu site (cataract) dirugikan.
@@ -267,6 +267,10 @@ Pesan utama untuk report dan video:
 - **Glaucoma di B pakai proxy ODC**, dan test glaucoma B cuma ±13 gambar, jadi metriknya nggak stabil.
 - **3 seed** cukup untuk mean ± std, tapi kurang untuk uji statistik yang kuat.
 - **FL disimulasikan di satu mesin**, tanpa differential privacy atau secure aggregation. Privasinya cuma dari arsitektur (data nggak dikirim), bukan jaminan formal.
+- **Notebook 05 dan 05b** mengubah lebih dari satu variabel dan dipilih setelah melihat hasil sebelumnya, jadi statusnya eksplorasi.
+- **Kurva training (notebook 06) cuma 1 seed** dan run ulang, jadi angka test-nya bisa sedikit beda dari run lama (selisih ≤ 0,02).
+- **Di FL, sekitar 2% step training terlewat** karena AMP GradScaler dibuat ulang tiap round per client (±4,5% untuk site B). Berlaku juga untuk hasil utama notebook 04.
+- **Gerbang non-fundus nggak sempurna**: 8% fundus site B ikut tertolak, dan data non-fundus untuk uji terbatas (CIFAR-10 di-upscale, gambar sintetis, 15 foto Kaggle).
 - **Bukan alat diagnosis medis.**
 
 ---
@@ -311,7 +315,9 @@ Status: **app selesai dan sudah dites di lokal.** Deploy ke Streamlit Community 
 Pengaman yang ada di app:
 - Disclaimer bahwa ini bukan alat diagnosis medis.
 - Peringatan kalau model kurang yakin (confidence < 60% atau selisih kelas pertama dan kedua < 20 poin).
-- Peringatan kalau gambar kemungkinan bukan citra fundus (hampir seluruhnya gelap, warna nggak dominan merah/oranye, atau hampir grayscale).
+- **Gerbang non-fundus**: prediksi nggak ditampilkan kalau sudut gambar nggak gelap (citra fundus berbentuk lingkaran dengan latar hitam) atau fitur gambar terlalu jauh dari fitur fundus training (jarak Mahalanobis, file `app/models/03/ood_stats.npz` dari notebook 07). Pengguna bisa tetap melihat prediksi lewat centang "Tetap tampilkan prediksi", dengan peringatan.
+- Peringatan tambahan kalau gambar lolos gerbang tapi warnanya nggak khas fundus (hampir seluruhnya gelap, nggak dominan merah/oranye, atau hampir grayscale).
+- Panel "Detail pemeriksaan input": skor sudut gelap, jarak Mahalanobis, threshold, dan waktu proses.
 - Error yang jelas untuk file terlalu besar atau file yang bukan gambar.
 - Catatan otomatis kalau atensi Grad-CAM di luar retina > 30% (indikasi shortcut learning).
 
@@ -334,6 +340,7 @@ app/
 ├── models/
 │   ├── 01/best_model_for_app.pt   # E3, dilatih di dataset A saja (notebook 01)
 │   ├── 03/best_model_for_app.pt   # Pooled A+B+C (notebook 03), DIPAKAI di app
+│   ├── 03/ood_stats.npz           # Statistik gerbang non-fundus (notebook 07)
 │   └── 04/best_model_for_app.pt   # FL terbaik (notebook 04)
 └── samples/          # 20 gambar contoh + samples.csv (site, label, file asli, sumber, lisensi)
 .streamlit/config.toml  # Batas upload 15 MB, tema light dan dark.
@@ -343,9 +350,10 @@ app/
 
 ```
 gambar (upload / contoh)
-  → fundus_check()           peringatan kalau sepertinya bukan fundus
   → preprocess()             crop_fundus() → jpeg_roundtrip() → resize 224 → normalisasi ImageNet
-  → predict_with_gradcam()   softmax 4 kelas + Grad-CAM untuk kelas terpilih
+  → predict_with_gradcam()   softmax 4 kelas + Grad-CAM untuk kelas terpilih + fitur 1280 dimensi
+  → input_gate()             sudut gelap + jarak Mahalanobis; kalau gagal, prediksi disembunyikan
+  → fundus_check()           peringatan warna tambahan (hanya kalau lolos gerbang)
   → overlay_cam()            heatmap ditimpa ke gambar 224×224
   → cam_outside_ratio()      persentase atensi di luar area retina
 ```
@@ -358,8 +366,12 @@ gambar (upload / contoh)
 | `crop_fundus(img, thr=10, size=256)` | PIL → PIL 256×256 | Buang border hitam (piksel dengan nilai maks ≤ 10), pad jadi persegi, resize. |
 | `jpeg_roundtrip(img, quality=95)` | PIL → PIL | Simpan dan buka ulang sebagai JPEG q95, meniru cache gambar waktu training. |
 | `preprocess(img, meta)` | PIL → `(tensor 1×3×224×224, PIL 224)` | Gabungan langkah di atas + normalisasi pakai mean/std dari checkpoint. Gambar 224 dipakai untuk tampilan Grad-CAM. |
-| `fundus_check(img)` | PIL → list pesan | Heuristik sederhana: porsi piksel gelap, dominasi warna merah, saturasi HSV. Bukan classifier, cuma peringatan. |
-| `predict_with_gradcam(model, x, target=None)` | tensor → `(probs, cam 7×7, idx kelas)` | Hook di `model.features[-1]` (conv terakhir). Bobot channel = rata-rata gradien, CAM = ReLU(Σ bobot × aktivasi), dinormalisasi 0–1. `target=None` berarti kelas dengan probabilitas tertinggi. |
+| `fundus_check(img)` | PIL → list pesan | Heuristik warna: porsi piksel gelap, dominasi warna merah, saturasi HSV. Hanya peringatan tambahan. |
+| `dark_corner_frac(img)` | PIL → float 0–1 | Porsi piksel gelap (maks channel ≤ 20) di 4 sudut 16×16 dari gambar 128×128. |
+| `load_ood(path)` | path `.npz` → dict atau `None` | Rata-rata fitur per kelas, matriks presisi, threshold Mahalanobis dan sudut gelap dari notebook 07. |
+| `mahalanobis_score(feat, ood)` | fitur 1280 → float | Jarak Mahalanobis (kuadrat) minimum ke rata-rata kelas. |
+| `input_gate(img, feat, ood)` | → dict | Skor, threshold, alasan penolakan, dan `accepted`. Tanpa `ood_stats.npz`, hanya cek sudut gelap (threshold default 0,10). |
+| `predict_with_gradcam(model, x, target=None)` | tensor → `(probs, cam 7×7, idx kelas, fitur 1280)` | Hook di `model.features[-1]` (conv terakhir). Bobot channel = rata-rata gradien, CAM = ReLU(Σ bobot × aktivasi), dinormalisasi 0–1. Fitur = rata-rata spasial aktivasi layer yang sama. `target=None` berarti kelas dengan probabilitas tertinggi. |
 | `overlay_cam(img224, cam, alpha=0.45)` | → PIL | Resize CAM ke 224, colormap JET, blend dengan OpenCV. |
 | `cam_outside_ratio(img224, cam)` | → float 0–1 | Porsi total atensi yang jatuh di piksel background (bukan retina). |
 | `list_samples(sample_dir)` | → list dict | Baca `samples/samples.csv`. |
@@ -374,14 +386,15 @@ gambar (upload / contoh)
 - Contoh yang dipilih disimpan di `st.session_state['sample_file']` supaya nggak hilang saat app rerun.
 - Kalau user pilih kelas lain di dropdown Grad-CAM, `predict_with_gradcam()` dipanggil ulang dengan `target` kelas itu.
 - Tab hasil membaca CSV dan PNG langsung dari folder `outputs/`, jadi angka di app selalu sama dengan hasil notebook. Kalau file-nya nggak ada, app menampilkan keterangan, bukan error.
-- Default dark mode diatur lewat skrip kecil (`components.html`) yang menyimpan pilihan "Dark" di localStorage browser pada kunjungan pertama, karena Streamlit sendiri nggak punya opsi "default dark" (bawaannya ikut setelan sistem).
+- Default dark mode diatur lewat skrip kecil (`st.iframe`, fallback ke `components.html` di Streamlit lama) yang menyimpan pilihan "Dark" di localStorage browser pada kunjungan pertama, karena Streamlit sendiri nggak punya opsi "default dark" (bawaannya ikut setelan sistem).
 
 **`app/make_samples.py`**: ambil 2 gambar per kelas per site dari **test split** (`splits_ABC.csv`), perkecil (sisi terpanjang ≤ 1024 px), simpan sebagai JPG + `samples.csv`. Argumen: `--a-dir`, `--b-dir`/`--b-zip`, `--c-dir`, `--n`, `--seed`. Site tanpa path dilewati. B dan C nggak punya cataract, jadi totalnya 20 gambar.
 
 ### Hasil pengujian
 - Semua 20 contoh, ketiga tab, ganti kelas Grad-CAM, dan mode upload sudah diklik: **jalan tanpa error**.
 - **19 dari 20 contoh diprediksi benar.** Yang salah: `C_glaucoma_1`, diprediksi normal dengan confidence 96.6%. Contoh ini sengaja tetap ditampilkan supaya kelihatan model bisa salah walaupun yakin.
-- Inference ±0.1 detik per gambar di CPU.
+- Waktu proses: ±0,1–0,2 detik per gambar di CPU (pipeline lengkap 219 ms di CPU 2 thread menurut notebook 07).
+- Gerbang non-fundus: 20/20 contoh lolos. Dua meme yang dulu diprediksi DR 100% dan glaucoma 86% sekarang ditolak.
 - **Temuan untuk report:** satu contoh cataract dari dataset A punya atensi Grad-CAM di luar retina sampai **54%**, contoh A lain 4–22%, sedangkan contoh B dan C cuma 1–6%. Ini mendukung dugaan shortcut learning di dataset A (lihat temuan di notebook 01).
 
 ### Cara jalanin di lokal
@@ -402,10 +415,13 @@ streamlit run app/app.py
 
 ## 9. Yang masih harus dikerjakan
 
-Bobot dari brief: **Application 40% · Report 40% · Video 20%**.
+Acuan sekarang adalah **form submit final project terbaru** (menggantikan brief awal). Deliverable: aplikasi dan technical report, **tanpa video**. Rubric: Data Preparation & Experimental Workflow 20%, Model Construction 20%, Model Behavior & Performance Analysis 20%, Real-World Suitability & Limitations 15%, Working Application 15%, AI Usage, Verification & Reflection 10%.
 
-- **Application**: app sudah selesai. Sisa: pastikan deploy jalan, lalu taruh link app di `README.md`.
-- **Report** (10–15 halaman, IEEE/APA, appendix kontribusi) dan **PPT/video** (< 5 menit): semua bahan ada di dokumen ini. Angka dan tabel di bagian 3–5, keterbatasan di bagian 6, figure di `outputs/<notebook>/figures/`, detail app di bagian 8. Screenshot app bisa diambil dari app yang sudah jalan.
+- **Application**: selesai, termasuk gerbang non-fundus. Sisa: cek app online setelah push, lalu taruh link app di `README.md`.
+- **User testing** (form bagian 17): uji dengan pengguna nyata (usability, interpretasi hasil, kepuasan). Kalau nggak memungkinkan, metode pengganti harus disetujui dosen. Hasilnya harus asli.
+- **AI Usage Log dan refleksi** (form bagian 20–22): tabel tool, tujuan, komponen, cara verifikasi, plus kesalahan AI yang ditemukan.
+- **Error analysis** (form bagian 14): isi kolom `analysis` di `outputs/07_pooled_error_ood_cost/results/errors_for_review.csv` setelah melihat gambarnya.
+- **Technical report** (struktur 10 bagian di form, termasuk AI Usage Declaration): semua bahan ada di dokumen ini. Angka dan tabel di bagian 3–5, keterbatasan di bagian 6, figure di `outputs/<notebook>/figures/`, detail app di bagian 8.
 - **Contribution log**: tiap anggota isi kontribusinya di `docs/contribution_log.md`.
 
 Deadline: Minggu, minggu ke-14, 23:59 WIB (telat −10%/hari). Kode dari luar wajib dicantumkan sumbernya.

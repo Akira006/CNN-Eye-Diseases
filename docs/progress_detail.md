@@ -1,7 +1,7 @@
 # Progress Detail: Eye Disease Classification (COMP6826001)
 
 **COMP6826001 Deep Learning, BINUS University**
-Status per 21 Desember 2026 (notebook 06 dan 07 selesai, gerbang non-fundus aktif di app).
+Status per 21 Desember 2026 (notebook 06 dan 07 selesai, gerbang non-fundus aktif di app, acuan tugas = form submit terbaru).
 
 Dokumen ini pelengkap [`progress_summary.md`](progress_summary.md). Summary berisi gambaran besar. Dokumen ini berisi semua detail yang ada di balik gambaran itu: keputusan desain beserta alasannya, alternatif yang sempat dipertimbangkan lalu ditolak, konfigurasi lengkap tiap notebook, angka per seed dan per kelas, masalah yang ditemui dan cara memperbaikinya, sampai detail app. Semua angka diambil dari file di `outputs/` dan output sel notebook di `notebooks/`.
 
@@ -18,7 +18,7 @@ Dokumen ini pelengkap [`progress_summary.md`](progress_summary.md). Summary beri
 7. [Notebook 02: Persiapan data A + B + C](#7-notebook-02-persiapan-data-a--b--c)
 8. [Notebook 03: Single-site vs pooled](#8-notebook-03-single-site-vs-pooled)
 9. [Notebook 04: Federated Learning (FedAvg dan FedProx)](#9-notebook-04-federated-learning-fedavg-dan-fedprox)
-10. [Notebook 05: FedAvg sampai konvergen](#10-notebook-05-fedavg-sampai-konvergen)
+10. [Eksperimen tambahan dan analisis: notebook 05, 05b, 06, 07](#10-eksperimen-tambahan-dan-analisis-notebook-05-05b-06-07)
 11. [Ide yang dipertimbangkan tapi tidak dijalankan](#11-ide-yang-dipertimbangkan-tapi-tidak-dijalankan)
 12. [Application (Streamlit)](#12-application-streamlit)
 13. [Keterbatasan lengkap](#13-keterbatasan-lengkap)
@@ -30,10 +30,37 @@ Dokumen ini pelengkap [`progress_summary.md`](progress_summary.md). Summary beri
 
 ## 1. Konteks tugas
 
-Poin dari brief yang memengaruhi keputusan di project ini:
+Ada dua dokumen tugas. Keputusan awal (sampai notebook 05 dan app versi pertama) dibuat berdasarkan **brief awal**. Pada 21 Desember 2026 tim menerima **form submit final project terbaru**, yang sekarang jadi acuan. Notebook 06, notebook 07, dan gerbang non-fundus di app dibuat untuk memenuhi form terbaru.
+
+**Form submit terbaru (acuan sekarang)**
 
 | Hal | Isi |
 |---|---|
+| Deliverable | Aplikasi yang berjalan dan technical report. **Video tidak lagi diminta.** |
+| Rubric | Data Preparation & Experimental Workflow 20%, Model Construction 20%, Model Behavior & Performance Analysis 20%, Real-World Suitability & Limitations 15%, Working Application 15%, AI Usage, Verification & Reflection 10% |
+| Eksperimen | Baseline dan minimal 2 skenario, tiap eksperimen dijelaskan apa yang berubah, kenapa, dan efeknya |
+| Training analysis (bagian 12) | Training loss, validation loss, training metric, dan validation metric. Bahas overfitting, underfitting, stabilitas, dan gradien kalau relevan. |
+| Error analysis (bagian 14) | Harus mencari pola, bukan hanya menghitung |
+| Real-world (bagian 15) | Robustness, biaya komputasi (termasuk memori dan hardware), skalabilitas |
+| User testing (bagian 17) | Diuji pengguna nyata. Metode pengganti harus disetujui dosen. |
+| Report (bagian 18) | 10 bagian: Introduction (termasuk target user dan scope), Dataset, DL Fundamentals and Model, System Design, Experimental Methodology, Results, Analysis, Real-World Evaluation, Conclusion, AI Usage Declaration |
+| AI (bagian 19–22) | AI Usage Log (tool, tujuan, komponen, cara verifikasi) dan refleksi kesalahan AI. AI Use Type tertulis "Integrated" dengan kalimat yang membatasi aplikasi AI, sementara bagian 19 menyebut AI boleh dipakai; sebaiknya dikonfirmasi ke dosen. |
+
+**Brief awal (FM-BINUS-AA-FPU-875/R0, September 2025)**
+
+| Hal | Isi |
+|---|---|
+| Bobot penilaian | Application 40% (functionality 20, usability 10, reliability 10), Report 40%, Video 20% |
+| Report | 10–15 halaman, IEEE atau APA, appendix kontribusi tim |
+| Video | < 5 menit |
+| Platform app | Flask, Django, Streamlit, atau FastAPI, "with instructor approval". Deploy tidak diwajibkan. |
+| Deadline | Minggu, minggu ke-14, 23:59 WIB. Telat −10% per hari. |
+| Aturan kode | Plagiarisme atau penggunaan kode orang lain tanpa kredit = failing grade |
+| Learning outcome | LO3: analisis perilaku model di berbagai skenario training. LO4: kelebihan dan keterbatasan pendekatan yang berbeda. |
+
+Konsekuensinya sama di kedua dokumen: nilai lebih ditentukan oleh kedalaman eksperimen dan analisis, bukan angka akurasi. Topik klasifikasi penyakit mata 4 kelas sudah banyak dikerjakan di Kaggle (banyak notebook dengan akurasi 90%+), jadi pembedanya ada di desain eksperimen (multi-site, FL, audit data) dan analisis keterbatasan.
+
+---|---|
 | Bobot penilaian | Application 40% (functionality 20, usability 10, reliability 10), Report 40%, Video 20% |
 | Report | 10–15 halaman, IEEE atau APA, appendix kontribusi tim. Di rubric, methodology (15) dan analysis (15) jadi porsi terbesar. |
 | Video | < 5 menit. Lebih dari itu masuk kategori Poor. |
@@ -55,9 +82,10 @@ Konsekuensinya: nilai lebih ditentukan oleh kedalaman eksperimen dan analisis, b
 | 15 Des 2026 | Notebook 05 dibuat dan dijalankan dua kali (1 epoch lokal, lalu 2 epoch lokal). Hasil run kedua masuk repo. | `664a161`, `5fdc6ff` |
 | 19 Des 2026 | App Streamlit dibuat, teks dan tampilan direvisi, dark mode ditambahkan, progress summary diperbarui. | `4b35613`, `64b0233`, `301dc7d`, `050884b`, `5ede06e` |
 | 20–21 Des 2026 | Notebook 05b (FedAvg, 10 epoch lokal, maks 75 round) dijalankan di Kaggle, hasilnya masuk repo di folder terpisah. Dokumentasi notebook 05 dikoreksi soal epoch lokal. | `d5c11ed` |
+| 21 Des 2026 | Form submit terbaru diterima. Audit ulang terhadap form. App diberi gerbang non-fundus (gambar random sebelumnya diprediksi yakin). Notebook 06 (training analysis) dan 07 (error analysis, gerbang, biaya inferensi) dibuat, dijalankan di Kaggle, dan hasilnya masuk repo. `ood_stats.npz` dipasang di app. | `786026f`, `3681cd3` |
 | 22 Des 2026 | Checkpoint project (jadwal). | |
 
-Total waktu GPU training (jumlah `train_minutes` semua run, belum termasuk caching dan evaluasi): notebook 01 ±59 menit, 03 ±44 menit, 04 ±62 menit, 05 ±75 menit, 05b ±355 menit.
+Total waktu GPU training (jumlah `train_minutes` semua run, belum termasuk caching dan evaluasi): notebook 01 ±59 menit, 03 ±44 menit, 04 ±62 menit, 05 ±75 menit, 05b ±355 menit, 06 ±74 menit. Notebook 07 tidak melatih model.
 
 ---
 
@@ -599,7 +627,7 @@ Figure: `learning_curves.png`, `cross_site_macro_f1_heatmap.png`, `cm_best_fl_pe
 
 ---
 
-## 10. Notebook 05: FedAvg sampai konvergen
+## 10. Eksperimen tambahan dan analisis: notebook 05, 05b, 06, 07
 
 ### 10.1 Motivasi dan setting
 
@@ -866,13 +894,15 @@ Keputusan fitur: hanya model **pooled** (tidak ada pilihan model), repo **public
 | Fitur | Detail |
 |---|---|
 | Validasi upload | Ekstensi jpg/jpeg/png/tif/tiff/bmp, maks. 15 MB (cek di kode dan `maxUploadSize = 15` di config). File yang tidak bisa dibuka sebagai gambar menampilkan error. |
-| Cek bukan-fundus (`fundus_check`) | Heuristik, bukan model, dihitung di gambar 128×128: area terang (piksel dengan nilai maks > 10) < 15% berarti gambar hampir seluruhnya gelap; di area terang, warna rata-rata tidak dominan merah (bukan r > g dan r > b × 1,15); saturasi HSV rata-rata < 40 (hampir grayscale). Hanya memberi peringatan, prediksi tetap ditampilkan. |
+| Gerbang non-fundus (`input_gate`) | Dua lapis. (1) Porsi piksel gelap di 4 sudut ≥ 0,09. (2) Jarak Mahalanobis fitur 1280 dimensi ≤ 3.341. Threshold dari notebook 07 (`app/models/03/ood_stats.npz`). Kalau gagal, prediksi disembunyikan dan muncul alasan penolakan; pengguna bisa mencentang "Tetap tampilkan prediksi" dan hasilnya diberi peringatan. Tanpa `ood_stats.npz`, hanya lapis 1 dengan threshold default 0,10. Detail di bagian 10.8. |
+| Peringatan warna (`fundus_check`) | Hanya untuk gambar yang lolos gerbang. Heuristik di gambar 128×128: area terang (piksel dengan nilai maks > 10) < 15%, warna rata-rata tidak dominan merah (bukan r > g dan r > b × 1,15), atau saturasi HSV rata-rata < 40. |
+| Detail pemeriksaan input | Expander berisi skor sudut gelap, jarak Mahalanobis, threshold masing-masing, dan waktu proses di CPU. |
 | Confidence rendah | Peringatan kalau confidence < 0,60 atau selisih kelas pertama dan kedua < 0,20. |
 | Grad-CAM | Hook di `model.features[-1]`. Bisa dipilih untuk kelas apa saja. Overlay colormap JET, alpha 0,45. Persentase atensi di luar retina ditampilkan, dan muncul catatan shortcut learning kalau > 30%. |
 | Tab hasil | Membaca CSV dan PNG langsung dari `outputs/`. Kalau file tidak ada, tampil keterangan, bukan error. |
 | Privasi | Gambar upload hanya diproses di memori, tidak disimpan. |
 | Tema | Light: latar `#fbfaf7`, teks `#1d2733`, aksen teal `#0f6e6e` (kontras teks 14,5:1, aksen 5,3–5,8:1). Dark: latar `#11181f`, teks `#e8edf2`, aksen `#4fd1c5` (kontras 8,4–15,2:1). |
-| Default dark | Streamlit hanya mengikuti setelan sistem. App menyimpan pilihan "Dark" ke localStorage browser lewat skrip kecil (`components.html`) pada kunjungan pertama, lalu memuat ulang halaman sekali. Pengguna bisa ganti ke Light atau System lewat menu titik tiga → Settings. Kalau Streamlit mengubah format penyimpanan tema, default bisa kembali ikut sistem, toggle tetap jalan. |
+| Default dark | Streamlit hanya mengikuti setelan sistem. App menyimpan pilihan "Dark" ke localStorage browser lewat skrip kecil (`st.iframe`, fallback `components.html` untuk Streamlit lama) pada kunjungan pertama, lalu memuat ulang halaman sekali. Pengguna bisa ganti ke Light atau System lewat menu titik tiga → Settings. Kalau Streamlit mengubah format penyimpanan tema, default bisa kembali ikut sistem, toggle tetap jalan. |
 
 ### 12.5 Masalah yang ditemui saat membangun app
 
@@ -882,6 +912,9 @@ Keputusan fitur: hanya model **pooled** (tidak ada pilihan model), repo **public
 | Contoh yang dipilih dicari di semua contoh, bukan di dataset yang sedang dipilih | Pencarian dibatasi ke contoh dari dataset terpilih. |
 | Grid contoh tidak rata karena ukuran gambar beda-beda | Thumbnail persegi 240 px dengan padding hitam, label tombol dipendekkan. |
 | Teks UI kaku, banyak emoji dekoratif | Teks ditulis ulang (istilah teknis tetap bahasa Inggris), emoji dihapus, ditambah tiga angka ringkasan di tab hasil dan kotak hasil prediksi. |
+| Gambar random (meme) diprediksi dengan yakin: DR 100%, glaucoma 86%, tanpa peringatan. `fundus_check` lama lolos karena meme tidak gelap, dominan merah-oranye, dan cukup berwarna. | Gerbang non-fundus dua lapis (bagian 10.8). Confidence tidak bisa dipakai karena AUROC-nya hanya 0,68. |
+| `st.components.v1.html` dijadwalkan dihapus Streamlit | Skrip dark mode dipindah ke `st.iframe`, dengan fallback. |
+| Nama kelas terpotong di kotak hasil ("Diabetic Retin…") | Kolom metrik dibuat lebih lebar (rasio 2,2 : 1 : 1,4). |
 
 ### 12.6 Deploy
 
@@ -889,7 +922,7 @@ Keputusan fitur: hanya model **pooled** (tidak ada pilihan model), repo **public
 2. Advanced settings → Python 3.12.
 3. Dependency dibaca dari `app/requirements.txt` (Community Cloud memeriksa folder entrypoint dulu sebelum root), yang memakai `--extra-index-url https://download.pytorch.org/whl/cpu` dengan `torch==2.6.0+cpu` dan `torchvision==0.21.0+cpu` supaya install ringan.
 4. Belum terverifikasi apakah extra index PyTorch bisa diakses dari Community Cloud. Kalau build gagal di tahap torch, ganti tiga baris itu dengan `torch` dan `torchvision` biasa.
-5. Status per 20 Desember: link app belum ada.
+5. Status per 21 Desember: app sudah ter-deploy di Streamlit Community Cloud (terlihat dari screenshot app online), tapi link-nya belum dicatat di repo.
 
 ### 12.7 Kejadian di repo
 
@@ -921,15 +954,21 @@ Keputusan fitur: hanya model **pooled** (tidak ada pilihan model), repo **public
 - Tanpa differential privacy atau secure aggregation: privasi hanya dari arsitektur.
 - Notebook 05 mengubah dua variabel sekaligus (round dan local epoch).
 - Setting notebook 05 dan 05b dipilih setelah melihat hasil run sebelumnya, jadi keduanya eksplorasi dan rawan terlihat lebih baik karena kebetulan. Paired test dengan n = 3 juga tidak dikoreksi untuk perbandingan berganda.
+- Kurva training (notebook 06) hanya 1 seed dan run ulang, jadi angka test-nya bisa sedikit beda dari run lama (selisih ≤ 0,02, E1 paling besar).
+- Di FL (notebook 04, 05, 05b, 06), AMP GradScaler dibuat ulang tiap round per client, sehingga ±1 batch per client per round terlewat karena overflow fp16 (±2% step, ±4,5% untuk site B).
 
 **App**
-- Cek bukan-fundus hanya heuristik warna dan kegelapan. Gambar non-fundus yang kebetulan dominan merah-oranye dan cukup berwarna bisa lolos tanpa peringatan.
+- Gerbang non-fundus menolak 2,8% fundus test secara keseluruhan dan 8,0% fundus site B.
+- Data non-fundus untuk menguji gerbang terbatas: 1.000 gambar CIFAR-10 (32×32 yang di-upscale), 200 gambar sintetis, dan 15 foto Kaggle. Gambar yang mirip fundus tapi bukan fundus (misalnya foto layar yang menampilkan fundus, atau foto mata luar dengan latar gelap) belum diuji.
+- Threshold Mahalanobis ditetapkan di persentil 99 val fundus, jadi sekitar 1% fundus dari distribusi yang sama memang diharapkan tertolak.
 - Model hanya mengenal 4 kelas. Penyakit lain (misalnya AMD, myopia) tetap dipaksa masuk ke salah satu kelas.
 - Bukan alat diagnosis medis.
 
 ---
 
 ## 14. Catatan konsistensi dokumen
+
+Dokumen sebelum 21 Desember 2026 mengacu ke brief awal (bobot App 40% / Report 40% / Video 20%, ada video). Sejak 21 Desember acuannya form submit terbaru (bagian 1), dan bagian to-do di `progress_summary.md` sudah disesuaikan.
 
 Dua hal di dokumen lain sempat tidak sesuai dengan data dan sudah diperbaiki pada 20 Desember 2026:
 
@@ -951,10 +990,12 @@ Dua hal di dokumen lain sempat tidak sesuai dengan data dan sudah diperbaiki pad
 4. Upload `all_runs.csv` notebook 03 sebagai dataset. Notebook 04.
 5. Notebook 05 (attach `all_runs.csv` 03 dan 04 kalau mau tabel gabungan langsung di notebook).
 6. Notebook 05b, sama seperti 05. Sebaiknya jalankan per seed (`SEEDS = [42]`, lalu `[123]`, lalu `[2024]`), karena satu seed bisa makan 1,5–2,5 jam.
+7. Notebook 06 dengan A, B, C, dan `splits_ABC.csv`. Semua setting di `RUN`, 1 seed, ±75 menit di T4.
+8. Notebook 07 dengan A, B, C, `splits_ABC.csv`, `app/models/03/best_model_for_app.pt` (di-upload sebagai Kaggle Model), satu dataset foto non-fundus (opsional), dan Internet ON untuk CIFAR-10. ±15–20 menit. Kalau keluar status "AMAN dipasang di app", salin `ood_stats.npz` ke `app/models/03/`.
 
 Tiap notebook: jalankan dulu dengan `QUICK_RUN = True`, lalu `QUICK_RUN = False` lewat Save Version → Save & Run All. Download zip output, extract ke `outputs/<nama notebook>/`, pindahkan `best_model_for_app.pt` ke `app/models/<nomor>/`. Folder `cache/` dan `checkpoints/` tidak perlu di-download.
 
-Nama zip output yang dipakai: `01_datasetA_centralized_20261213_1709.zip`, `02_prepare_ABC_dedup_split_20261214_1258.zip`, `03_singlesite_vs_pooled_20261214_1432.zip`, `04_federated_fedavg_20261214_1717.zip`, `05_fl_convergence_20261215_0754.zip`, dan untuk 05b `05_fl_convergence_20261220_1507.zip` (diekstrak ke `outputs/05b_fl_convergence_ep10/`).
+Nama zip output yang dipakai: `01_datasetA_centralized_20261213_1709.zip`, `02_prepare_ABC_dedup_split_20261214_1258.zip`, `03_singlesite_vs_pooled_20261214_1432.zip`, `04_federated_fedavg_20261214_1717.zip`, `05_fl_convergence_20261215_0754.zip`, untuk 05b `05_fl_convergence_20261220_1507.zip` (diekstrak ke `outputs/05b_fl_convergence_ep10/`), `06_training_analysis_20261221_0700.zip`, dan `07_pooled_error_ood_cost_20261221_0746.zip`.
 
 **App lokal:**
 ```bash
@@ -990,4 +1031,14 @@ streamlit run app/app.py
 | `outputs/05b_fl_convergence_ep10/results/` | Hasil 05b, struktur file sama dengan 05 |
 | `outputs/05b_.../results/summary_all_settings_incl_04_05.csv` | Tabel paling lengkap: semua setting 03, 04, 05, 05b |
 | `outputs/05b_.../figures/all_settings_incl_04_05.png` | Grafik rata-rata macro-F1 per site untuk semua setting |
+| `outputs/06_training_analysis/results/history_<setting>_s42.csv` | Metrik per epoch (per round untuk FedAvg): train/val loss, acc, F1, grad norm, LR, memori GPU, RAM |
+| `outputs/06_.../results/training_behavior_corrected.csv` | Indikasi overfitting/underfitting/stabilitas (versi koreksi, step AMP dipisah) |
+| `outputs/06_.../results/runs_summary.csv`, `hardware.json` | Parameter, waktu, memori GPU dan RAM per run; spesifikasi Kaggle |
+| `outputs/06_.../figures/training_curves_*.png`, `loss_per_site.png` | Kurva train vs val |
+| `outputs/07_pooled_error_ood_cost/results/pooled_test_predictions.csv` | Prediksi model app per gambar test + skor kualitas + atensi Grad-CAM |
+| `outputs/07_.../results/pooled_confusion_pairs.csv`, `pooled_error_vs_quality.csv`, `pooled_error_rate_by_quality.csv` | Error analysis |
+| `outputs/07_.../results/errors_for_review.csv` | Daftar 90 kesalahan untuk dianalisis manual (kolom `analysis` kosong) |
+| `outputs/07_.../results/ood_gate_evaluation.csv`, `ood_auroc.csv` | Evaluasi gerbang non-fundus |
+| `outputs/07_.../results/inference_cost.json` | Biaya inferensi: FLOPs, latency CPU/GPU, RAM app, memori GPU |
 | `app/models/01/`, `03/`, `04/` | Checkpoint E3 s2024 (A), pooled s123 (dipakai app), FedAvg s2024 |
+| `app/models/03/ood_stats.npz` | Statistik gerbang non-fundus untuk app (salinan dari `outputs/07_.../ood_stats.npz`) |
