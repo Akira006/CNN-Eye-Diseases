@@ -260,7 +260,7 @@ Model: `pooled_s123` (model app). Tanpa training. Sumber: `outputs/07_pooled_err
 - **C:** tidak ada penanda sumber, dan kesalahannya lebih ragu. Lebih cocok dengan kasus yang memang sulit (cupping ringan) daripada shortcut.
 - Semua kelompok dibentuk setelah melihat hasil (post-hoc), satu model (seed 123). Detail dan batasan: `notebooks/07c_error_patterns.ipynb`, hasil di `outputs/07c_error_patterns/`.
 
-**Review manual per gambar (notebook 07b):** halaman `outputs/07b_error_review/review/error_review.html` berisi 90 kesalahan, masing-masing dengan gambar setelah preprocessing, Grad-CAM kelas prediksi, Grad-CAM kelas asli, dan 3 contoh benar dari site dan kelas yang sama. Reviewer memilih kategori penyebab dan menulis catatan, lalu Export CSV. Kolom `analysis` di CSV itu siap ditempel ke `errors_for_review.csv`. File HTML berisi gambar dataset, jadi **tidak di-commit** (ada di `.gitignore`) dan dibagikan ke tim lewat jalur internal. Prediksi di halaman ini dicek ulang di CPU: 120/120 sama dengan notebook 07.
+**Review manual per gambar (notebook 07b, opsional):** form bagian 14 hanya meminta analisis yang mencari pola, dan itu sudah dipenuhi notebook 07 dan 07c. Tim memutuskan tidak mereview 90 kesalahan satu per satu. Halaman ini tetap tersedia kalau ingin memperkuat dugaan shortcut di A (misalnya cek 18 gambar A glaucoma ke normal). Isinya: halaman `outputs/07b_error_review/review/error_review.html` berisi 90 kesalahan, masing-masing dengan gambar setelah preprocessing, Grad-CAM kelas prediksi, Grad-CAM kelas asli, dan 3 contoh benar dari site dan kelas yang sama. Reviewer memilih kategori penyebab dan menulis catatan, lalu Export CSV. Kolom `analysis` di CSV itu siap ditempel ke `errors_for_review.csv`. File HTML berisi gambar dataset, jadi **tidak di-commit** (ada di `.gitignore`) dan dibagikan ke tim lewat jalur internal. Prediksi di halaman ini dicek ulang di CPU: 120/120 sama dengan notebook 07.
 
 ---
 
@@ -440,7 +440,7 @@ Acuan sekarang adalah **form submit final project terbaru** (menggantikan brief 
 - **Application**: selesai, termasuk gerbang non-fundus. Sisa: cek app online setelah push, lalu taruh link app di `README.md`.
 - **User testing** (form bagian 17): uji dengan pengguna nyata (usability, interpretasi hasil, kepuasan). Kalau nggak memungkinkan, metode pengganti harus disetujui dosen. Hasilnya harus asli.
 - **AI Usage Log dan refleksi** (form bagian 20–22): tabel tool, tujuan, komponen, cara verifikasi, plus kesalahan AI yang ditemukan.
-- **Error analysis** (form bagian 14): pola kuantitatif sudah ada (notebook 07 dan 07c). Sisa: review manual lewat `outputs/07b_error_review/review/error_review.html`, Export CSV, lalu tempel kolom `analysis` ke `outputs/07_pooled_error_ood_cost/results/errors_for_review.csv`.
+- **Error analysis** (form bagian 14): **selesai** lewat notebook 07 (pasangan tertukar, arah kesalahan, kualitas gambar dan Grad-CAM bukan penyebab) dan 07c (pola per sumber gambar). Untuk report, pakai `outputs/07c_error_patterns/figures/error_rate_by_source_group.png`. Review manual per gambar (07b) tidak wajib. Kolom `analysis` di `errors_for_review.csv` sengaja dibiarkan kosong.
 - **Technical report** (struktur 10 bagian di form, termasuk AI Usage Declaration): semua bahan ada di dokumen ini. Angka dan tabel di bagian 3–5, keterbatasan di bagian 6, figure di `outputs/<notebook>/figures/`, detail app di bagian 8.
 - **Contribution log**: tiap anggota isi kontribusinya di `docs/contribution_log.md`.
 

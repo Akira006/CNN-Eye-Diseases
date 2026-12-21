@@ -868,6 +868,7 @@ Komposisi train A per sumber: semua normal (708) dan semua DR (729) dari sumber 
 - Output: `review/error_review.html` (2,6 MB, satu file, bisa dibuka offline), `results/review_items.csv`, `results/consistency_with_07.csv`.
 - Fitur halaman: filter site, pasangan kelas, status, dan kategori; 7 kategori penyebab (bisa diubah di config notebook); catatan dan inisial reviewer; simpan otomatis di browser; Export dan Import CSV; klik gambar untuk memperbesar. Diuji di Chromium: isian bertahan setelah reload, export lalu import di browser lain mengembalikan isian, tidak ada error di console, tidak ada scroll horizontal di lebar 390 px.
 - File HTML berisi gambar dataset, jadi masuk `.gitignore` dan tidak di-commit. Yang di-commit hanya notebook dan CSV tanpa gambar.
+- **Keputusan tim (21 Desember):** review manual 90 kesalahan tidak dilakukan. Form bagian 14 hanya meminta analisis pola, dan itu sudah dipenuhi notebook 07 dan 07c. Kolom `analysis` di `errors_for_review.csv` tetap kosong. Halaman 07b disimpan sebagai alat opsional.
 
 ---
 
