@@ -33,7 +33,7 @@ app/         Aplikasi Streamlit (prediksi, Grad-CAM, contoh gambar, hasil eksper
 data/        Dataset TIDAK di-commit — lihat data/README.md untuk link & lisensi
 report/      Proposal, figure final, laporan akhir
 video/       Naskah demo video (< 5 menit)
-docs/        Brief tugas, contribution log
+docs/        Progress summary & detail, protokol eksperimen, contribution log
 ```
 
 ## Alur notebook
@@ -45,6 +45,9 @@ docs/        Brief tugas, contribution log
 | 03 | `notebooks/03_singlesite_vs_pooled.ipynb` | Single-site A/B/C (lower bound) vs pooled A+B+C (upper bound), evaluasi lintas site | ✅ |
 | 04 | `notebooks/04_federated_fedavg.ipynb` | Federated Learning (FedAvg & FedProx) dengan A, B, C sebagai client, gap closed vs notebook 03 | ✅ |
 | 05 | `notebooks/05_fl_convergence.ipynb` | Eksperimen tambahan: FedAvg sampai konvergen (maks 100 round, 2 epoch lokal, patience 10), dibandingkan dengan FL 30 round & pooled | ✅ |
+| 05b | `notebooks/05b_fl_convergence_ep10.ipynb` | Eksperimen tambahan: sama dengan 05, tapi 10 epoch lokal per round dan maks 75 round | ✅ |
+| 06 | `notebooks/06_training_analysis.ipynb` | Run ulang 1 seed (E1–E5, single-site, pooled, FedAvg) dengan logging lengkap per epoch: train/val loss dan metrik, grad norm, memori GPU, RAM | ⏳ |
+| 07 | `notebooks/07_pooled_error_ood_cost.ipynb` | Model app (pooled): error analysis, kalibrasi gerbang non-fundus (`ood_stats.npz`), biaya komputasi inferensi | ⏳ |
 
 ---
 
@@ -145,6 +148,23 @@ Riwayat: run pertama dengan 1 epoch lokal sudah berhenti sendiri lewat early sto
 - Semua run berhenti sendiri di round 28–45 (round terbaik 18, 29, 35); val plateau ±0.80–0.82 sejak ±round 20. Hanya 1/3 seed yang val-nya naik setelah round 30 (+0.013).
 - Selisih vs FedAvg 30 round (paired per seed): +0.028 rata-rata per site, tapi tidak signifikan (paired t-test, n = 3, p = 0.19). Sebagian kenaikan berasal dari seed 123 yang di notebook 04 berhenti terlalu dini (round 16).
 - Kesimpulan: training lebih lama (round lebih banyak dan 2 epoch lokal, efek keduanya tidak bisa dipisahkan) hanya menutup sedikit gap; sisa gap ke pooled (±0.10) lebih disebabkan heterogenitas data antar site (non-IID), terutama site B (recall normal di B hanya 0.51, normal di B banyak lari ke DR & glaucoma).
+
+### Notebook 05b: FedAvg dengan 10 epoch lokal (eksperimen tambahan)
+Sumber: `outputs/05b_fl_convergence_ep10/results/summary_all_settings_incl_04_05.csv` & `convergence_summary.csv`. Sama dengan notebook 05, kecuali **10 epoch lokal per round** dan maks 75 round. Dijalankan untuk melihat apakah skor FedAvg masih bisa naik setelah notebook 05.
+
+| Training | Test A | Test B | Test C | **Rata-rata per site** | Gap closed |
+|---|---|---|---|---|---|
+| FedAvg 30 round, 1 epoch lokal (04) | 0.832 ± 0.048 | 0.623 ± 0.058 | 0.825 ± 0.024 | 0.760 ± 0.006 | 64.1 % |
+| FedAvg konvergen, 2 epoch lokal (05) | 0.858 ± 0.036 | 0.660 ± 0.028 | 0.845 ± 0.012 | 0.788 ± 0.020 | 71.7 % |
+| FedAvg konvergen, 10 epoch lokal (05b) | 0.883 ± 0.011 | 0.674 ± 0.015 | 0.855 ± 0.017 | **0.804 ± 0.004** | **76.2 %** |
+| pooled | 0.912 ± 0.014 | 0.847 ± 0.004 | 0.914 ± 0.014 | 0.891 ± 0.009 | 100 % |
+
+![Semua setting](outputs/05b_fl_convergence_ep10/figures/all_settings_incl_04_05.png)
+
+- Run berhenti sendiri di round 31, 49, 32 (round terbaik 21, 39, 22). Val sudah ±0.815 di round 30, hanya seed 123 yang naik setelahnya (+0.019).
+- Paired per seed: vs FedAvg 30 round (04) +0.044 (p = 0.018), vs 2 epoch lokal (05) +0.016 (p = 0.30), vs pooled −0.087 (p < 0.001). n = 3 dan konfigurasi 05/05b dipilih setelah melihat hasil sebelumnya, jadi anggap eksplorasi.
+- Lebih banyak training lokal per round memberi skor FL tertinggi dan paling stabil antar seed, dan site B tidak turun (0.674). Tapi gap ke pooled tetap ±0.09, dan B masih di bawah single-site B (0.751, recall normal B 0.56), jadi heterogenitas data antar site tetap jadi batas utama.
+- Budget jauh di atas pooled (31–49 round × 10 epoch lokal), ±99–155 menit per seed di T4, komunikasi 3.0–4.8 GB per run. Hasil utama FL tetap notebook 04.
 
 ---
 

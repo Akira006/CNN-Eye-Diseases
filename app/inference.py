@@ -94,9 +94,70 @@ def fundus_check(img):
     return warnings
 
 
+# ----------------------------------------------------------------------------- gerbang non-fundus
+DEFAULT_CORNER_THRESHOLD = 0.10   # dipakai kalau ood_stats.npz belum ada; nilai final dikalibrasi di notebook 07
+
+
+def dark_corner_frac(img):
+    """
+    Porsi piksel gelap (nilai maks channel <= 20) di 4 sudut 16x16 dari gambar 128x128.
+    Citra fundus punya bidang pandang bulat, jadi sudutnya gelap. Foto biasa atau meme hampir tidak punya sudut gelap.
+    Identik dengan notebook 07.
+    """
+    a = np.asarray(img.convert('RGB').resize((128, 128), Image.BILINEAR)).max(axis=2)
+    k = 16
+    c = np.concatenate([a[:k, :k].ravel(), a[:k, -k:].ravel(), a[-k:, :k].ravel(), a[-k:, -k:].ravel()])
+    return float((c <= 20).mean())
+
+
+def load_ood(path):
+    """Statistik Mahalanobis hasil notebook 07 (rata-rata fitur per kelas, matriks presisi, threshold). None kalau belum ada."""
+    path = Path(path)
+    if not path.exists():
+        return None
+    z = np.load(path, allow_pickle=False)
+    return {'means': z['class_means'].astype(np.float64), 'precision': z['precision'].astype(np.float64),
+            'threshold': float(z['threshold']), 'percentile': float(z['percentile']),
+            'corner_threshold': float(z['corner_threshold'])}
+
+
+def mahalanobis_score(feat, ood):
+    """Jarak Mahalanobis (kuadrat) minimum fitur ke rata-rata kelas. Besar = jauh dari data training fundus."""
+    f = np.asarray(feat, dtype=np.float64).reshape(1, -1)
+    d = [float(((f - m) @ ood['precision'] * (f - m)).sum()) for m in ood['means']]
+    return min(d)
+
+
+def input_gate(img, feat, ood):
+    """
+    Dua lapis pemeriksaan sebelum prediksi ditampilkan:
+      1. sudut gelap (heuristik bentuk citra fundus)
+      2. jarak Mahalanobis di ruang fitur model (kalau ood_stats.npz tersedia)
+    Mengembalikan dict berisi skor, threshold, dan alasan penolakan.
+    """
+    corner_thr = ood['corner_threshold'] if ood else DEFAULT_CORNER_THRESHOLD
+    corner = dark_corner_frac(img)
+    out = {'corner': corner, 'corner_threshold': corner_thr, 'corner_ok': corner >= corner_thr,
+           'maha': None, 'maha_threshold': None, 'maha_ok': None, 'reasons': []}
+    if not out['corner_ok']:
+        out['reasons'].append('Sudut gambar tidak gelap. Citra fundus biasanya berbentuk lingkaran dengan latar hitam di '
+                              'sekelilingnya.')
+    if ood is not None:
+        out['maha'] = mahalanobis_score(feat, ood)
+        out['maha_threshold'] = ood['threshold']
+        out['maha_ok'] = out['maha'] <= ood['threshold']
+        if not out['maha_ok']:
+            out['reasons'].append('Fitur gambar ini jauh dari fitur citra fundus yang dipakai saat training.')
+    out['accepted'] = not out['reasons']
+    return out
+
+
 # ----------------------------------------------------------------------------- predict + Grad-CAM
 def predict_with_gradcam(model, x, target=None):
-    """Probabilitas semua kelas + Grad-CAM (layer conv terakhir EfficientNet-B0) untuk kelas target."""
+    """
+    Probabilitas semua kelas + Grad-CAM (layer conv terakhir EfficientNet-B0) untuk kelas target,
+    plus fitur 1280 dimensi (global average pooling layer yang sama) untuk gerbang non-fundus.
+    """
     store = {}
     layer = model.features[-1]
     h1 = layer.register_forward_hook(lambda m, i, o: store.__setitem__('act', o))
@@ -109,12 +170,13 @@ def predict_with_gradcam(model, x, target=None):
         t = int(np.argmax(probs)) if target is None else int(target)
         logits[0, t].backward()
         act, grad = store['act'][0], store['grad'][0]           # (C, 7, 7)
+        feat = act.detach().mean(dim=(1, 2)).numpy()
         w = grad.mean(dim=(1, 2), keepdim=True)
         cam = F.relu((w * act).sum(0)).detach().numpy()
     finally:
         h1.remove(); h2.remove()
     cam = cam / cam.max() if cam.max() > 0 else cam
-    return probs, cam, t
+    return probs, cam, t, feat
 
 
 def overlay_cam(img224, cam, alpha=0.45):

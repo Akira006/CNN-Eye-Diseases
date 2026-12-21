@@ -1,7 +1,7 @@
 # Progress Detail: Eye Disease Classification (COMP6826001)
 
 **COMP6826001 Deep Learning, BINUS University**
-Status per 20 Desember 2026.
+Status per 21 Desember 2026.
 
 Dokumen ini pelengkap [`progress_summary.md`](progress_summary.md). Summary berisi gambaran besar. Dokumen ini berisi semua detail yang ada di balik gambaran itu: keputusan desain beserta alasannya, alternatif yang sempat dipertimbangkan lalu ditolak, konfigurasi lengkap tiap notebook, angka per seed dan per kelas, masalah yang ditemui dan cara memperbaikinya, sampai detail app. Semua angka diambil dari file di `outputs/` dan output sel notebook di `notebooks/`.
 
@@ -54,9 +54,10 @@ Konsekuensinya: nilai lebih ditentukan oleh kedalaman eksperimen dan analisis, b
 | 14 Des 2026 | Hasil notebook 01 masuk repo. Notebook 02, 03, dan 04 dijalankan berurutan di hari yang sama. | `5129346`, `06ff6fb`, `4eb14af`, `efa5483` |
 | 15 Des 2026 | Notebook 05 dibuat dan dijalankan dua kali (1 epoch lokal, lalu 2 epoch lokal). Hasil run kedua masuk repo. | `664a161`, `5fdc6ff` |
 | 19 Des 2026 | App Streamlit dibuat, teks dan tampilan direvisi, dark mode ditambahkan, progress summary diperbarui. | `4b35613`, `64b0233`, `301dc7d`, `050884b`, `5ede06e` |
+| 20–21 Des 2026 | Notebook 05b (FedAvg, 10 epoch lokal, maks 75 round) dijalankan di Kaggle, hasilnya masuk repo di folder terpisah. Dokumentasi notebook 05 dikoreksi soal epoch lokal. | `d5c11ed` |
 | 22 Des 2026 | Checkpoint project (jadwal). | |
 
-Total waktu GPU training (jumlah `train_minutes` semua run, belum termasuk caching dan evaluasi): notebook 01 ±59 menit, 03 ±44 menit, 04 ±62 menit, 05 ±75 menit.
+Total waktu GPU training (jumlah `train_minutes` semua run, belum termasuk caching dan evaluasi): notebook 01 ±59 menit, 03 ±44 menit, 04 ±62 menit, 05 ±75 menit, 05b ±355 menit.
 
 ---
 
@@ -653,6 +654,56 @@ Di Kaggle, output notebook 04 tidak ter-attach ke notebook 05 (`Hasil notebook 0
 
 Figure: `convergence_val_curves.png`, `learning_curves.png`, `cross_site_macro_f1_heatmap.png`, `cm_best_fl_long_per_site.png`, `all_settings_with_long_fl.png`, `all_settings_incl_04.png`.
 
+### 10.6 Notebook 05b: FedAvg dengan 10 epoch lokal
+
+**Motivasi.** Run notebook 05 (2 epoch lokal) berhenti lewat early stopping paling lambat di round 45. Notebook 05b dijalankan untuk melihat apakah skor FedAvg masih bisa naik kalau tiap client training lebih lama per round. Ini eksperimen tambahan, hasil notebook 05 tidak ditimpa.
+
+**Setting.** `notebooks/05b_fl_convergence_ep10.ipynb` identik dengan notebook 05 kecuali `LOCAL_EPOCHS = 10` dan `ROUNDS = 75` (cosine LR sepanjang 75 round). Patience tetap 10 round, 3 seed. Zip output dari Kaggle masih bernama `05_fl_convergence_20261220_1507.zip` karena `ZIP_PREFIX` tidak diganti. Di repo isinya disimpan di `outputs/05b_fl_convergence_ep10/`.
+
+Sebelum dijalankan, waktunya diperkirakan ±3 menit per round (±18 detik per epoch lokal untuk A+B+C, ditambah ±4 detik validasi). Realisasinya ±3,2 menit per round.
+
+**Hasil per seed**
+
+| Seed | Best round / selesai | Best val | Val di round 30 | Kenaikan val setelah round 30 | Test A | Test B | Test C | Rata-rata per site | Test gabungan | Menit | Komunikasi |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 42 | 21 / 31 | 0.8276 | 0.8160 | 0 | 0.879 | 0.687 | 0.840 | 0.802 | 0.851 | 98.7 | 3.017 MB |
+| 123 | 39 / 49 | 0.8400 | 0.8159 | +0.019 | 0.896 | 0.658 | 0.874 | 0.809 | 0.873 | 154.5 | 4.768 MB |
+| 2024 | 22 / 32 | 0.8161 | 0.8144 | 0 | 0.876 | 0.678 | 0.850 | 0.801 | 0.861 | 101.6 | 3.114 MB |
+
+**Ringkasan:** Test A 0.883 ± 0.011, B 0.674 ± 0.015, C 0.855 ± 0.017, rata-rata per site **0.804 ± 0.004**, test gabungan 0.862 ± 0.011. ROC-AUC A 0.982, B 0.895, C 0.979. Gap closed **76.2%**.
+
+Recall per kelas: A cataract 0.913, DR 0.904, glaucoma 0.902, normal 0.814. B DR 0.870, glaucoma 0.795, **normal 0.559**. C DR 0.964, glaucoma 0.676, normal 0.967. Recall cataract di test A 0.913 ± 0.012 (pooled 0.954), salah prediksi cataract di C 0,7%.
+
+**Perbandingan semua varian FedAvg**
+
+| Training | Epoch lokal | Round (selesai) | Test A | Test B | Test C | Rata-rata per site | Gap closed |
+|---|---|---|---|---|---|---|---|
+| FedAvg (04) | 1 | 16–30 | 0.832 ± 0.048 | 0.623 ± 0.058 | 0.825 ± 0.024 | 0.760 ± 0.006 | 64.1% |
+| FedAvg konvergen (05) | 2 | 28–45 | 0.858 ± 0.036 | 0.660 ± 0.028 | 0.845 ± 0.012 | 0.788 ± 0.020 | 71.7% |
+| FedAvg konvergen (05b) | 10 | 31–49 | 0.883 ± 0.011 | 0.674 ± 0.015 | 0.855 ± 0.017 | 0.804 ± 0.004 | 76.2% |
+| Pooled (03) | – | 16–30 epoch | 0.912 ± 0.014 | 0.847 ± 0.004 | 0.914 ± 0.014 | 0.891 ± 0.009 | 100% |
+
+Paired per seed (rata-rata macro-F1 per site):
+
+| Pembanding | Selisih per seed (42, 123, 2024) | Rata-rata | p (paired t-test, df 2) |
+|---|---|---|---|
+| 05b vs 04 | +0.043, +0.056, +0.035 | **+0.044** | 0.018 |
+| 05b vs 05 | −0.006, +0.021, +0.034 | +0.016 | 0.30 |
+| 05b vs pooled | −0.085, −0.092, −0.083 | −0.087 | < 0.001 |
+
+Per site, 05b vs 04: A +0.052 (p = 0.26), B +0.052 (p = 0.35), C +0.030 (p = 0.34). Per site tidak ada yang signifikan, karena variasi antar seed di notebook 04 besar (terutama seed 123).
+
+**Interpretasi**
+- 10 epoch lokal memberi skor FL tertinggi sejauh ini dan variasi antar seed paling kecil (std 0.004).
+- Val ketiga seed sudah ±0.815 di round 30, dan hanya seed 123 yang masih naik setelahnya. Jadi tambahan round di atas 30 hampir tidak berperan; kenaikannya datang dari training lokal yang lebih panjang per round.
+- Client drift yang sempat dikhawatirkan (10 epoch lokal di data non-IID, terutama site B yang hanya 690 gambar) tidak terlihat di metrik test: B justru naik dari 0.623 (04) dan 0.660 (05) ke 0.674.
+- Gap ke pooled tetap ±0.09 dan konsisten di 3 seed. B masih di bawah single-site B (0.751), dan recall normal B baru 0.56. Lebih banyak komputasi lokal membantu, tapi heterogenitas data antar site tetap jadi batas utama.
+- Kehati-hatian: n = 3, p = 0.018 tanpa koreksi multiple comparison, dan setting 05/05b dipilih setelah melihat hasil sebelumnya. Budget-nya jauh di atas pooled (310–490 kali lihat data per client, pooled 30 epoch), dengan total ±5,9 jam GPU dan komunikasi 3,0–4,8 GB per run. Hasilnya dilaporkan sebagai eksplorasi. Hasil utama FL tetap notebook 04 (budget setara pooled).
+
+**Tabel dan grafik gabungan.** Notebook 05b juga tidak meng-attach output notebook 04, jadi tabel `summary_all_settings_incl_04_05.csv` (single-site, pooled, FedAvg/FedProx 30 round, FedAvg 2 epoch lokal, FedAvg 10 epoch lokal) dan grafik `all_settings_incl_04_05.png` dibuat di luar Kaggle dari `all_runs.csv` notebook 03, 04, 05, dan 05b. Di grafik, batang 10 epoch lokal diberi arsiran supaya bisa dibedakan dari batang 2 epoch lokal tanpa bergantung pada warna.
+
+Figure: `convergence_val_curves.png`, `learning_curves.png`, `cross_site_macro_f1_heatmap.png`, `cm_best_fl_long_per_site.png`, `all_settings_with_long_fl.png`, `all_settings_incl_04_05.png`.
+
 ---
 
 ## 11. Ide yang dipertimbangkan tapi tidak dijalankan
@@ -772,6 +823,7 @@ Keputusan fitur: hanya model **pooled** (tidak ada pilihan model), repo **public
 - Optimizer state di-reset tiap round FL, dan BatchNorm ikut dirata-rata (tidak memakai FedBN).
 - Tanpa differential privacy atau secure aggregation: privasi hanya dari arsitektur.
 - Notebook 05 mengubah dua variabel sekaligus (round dan local epoch).
+- Setting notebook 05 dan 05b dipilih setelah melihat hasil run sebelumnya, jadi keduanya eksplorasi dan rawan terlihat lebih baik karena kebetulan. Paired test dengan n = 3 juga tidak dikoreksi untuk perbandingan berganda.
 
 **App**
 - Cek bukan-fundus hanya heuristik warna dan kegelapan. Gambar non-fundus yang kebetulan dominan merah-oranye dan cukup berwarna bisa lolos tanpa peringatan.
@@ -801,10 +853,11 @@ Dua hal di dokumen lain sempat tidak sesuai dengan data dan sudah diperbaiki pad
 3. Upload `splits_ABC.csv` sebagai dataset. Notebook 03.
 4. Upload `all_runs.csv` notebook 03 sebagai dataset. Notebook 04.
 5. Notebook 05 (attach `all_runs.csv` 03 dan 04 kalau mau tabel gabungan langsung di notebook).
+6. Notebook 05b, sama seperti 05. Sebaiknya jalankan per seed (`SEEDS = [42]`, lalu `[123]`, lalu `[2024]`), karena satu seed bisa makan 1,5–2,5 jam.
 
 Tiap notebook: jalankan dulu dengan `QUICK_RUN = True`, lalu `QUICK_RUN = False` lewat Save Version → Save & Run All. Download zip output, extract ke `outputs/<nama notebook>/`, pindahkan `best_model_for_app.pt` ke `app/models/<nomor>/`. Folder `cache/` dan `checkpoints/` tidak perlu di-download.
 
-Nama zip output yang dipakai: `01_datasetA_centralized_20261213_1709.zip`, `02_prepare_ABC_dedup_split_20261214_1258.zip`, `03_singlesite_vs_pooled_20261214_1432.zip`, `04_federated_fedavg_20261214_1717.zip`, `05_fl_convergence_20261215_0754.zip`.
+Nama zip output yang dipakai: `01_datasetA_centralized_20261213_1709.zip`, `02_prepare_ABC_dedup_split_20261214_1258.zip`, `03_singlesite_vs_pooled_20261214_1432.zip`, `04_federated_fedavg_20261214_1717.zip`, `05_fl_convergence_20261215_0754.zip`, dan untuk 05b `05_fl_convergence_20261220_1507.zip` (diekstrak ke `outputs/05b_fl_convergence_ep10/`).
 
 **App lokal:**
 ```bash
@@ -837,4 +890,7 @@ streamlit run app/app.py
 | `outputs/05_.../results/convergence_summary.csv` | Best round, val di round 30, kenaikan setelah round 30 |
 | `outputs/05_.../results/summary_all_settings_incl_04.csv` | Tabel paling lengkap: semua setting 03–05 |
 | `outputs/05_.../results/gap_closed_mean_per_site.csv` | Gap closed `fedavg_long` |
+| `outputs/05b_fl_convergence_ep10/results/` | Hasil 05b, struktur file sama dengan 05 |
+| `outputs/05b_.../results/summary_all_settings_incl_04_05.csv` | Tabel paling lengkap: semua setting 03, 04, 05, 05b |
+| `outputs/05b_.../figures/all_settings_incl_04_05.png` | Grafik rata-rata macro-F1 per site untuk semua setting |
 | `app/models/01/`, `03/`, `04/` | Checkpoint E3 s2024 (A), pooled s123 (dipakai app), FedAvg s2024 |

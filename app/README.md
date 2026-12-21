@@ -51,6 +51,13 @@ python app/make_samples.py --a-dir "datasets/eye-diseases-classification/dataset
 Opsi lain: `--b-zip datasets/Mured-images.zip`, `--c-dir "datasets/Original Dataset/Original Dataset"`, `--n 2`.
 Site yang tidak diberikan tidak diubah.
 
+## Pemeriksaan input (gerbang non-fundus)
+Model selalu memilih salah satu dari 4 kelas, termasuk untuk foto yang bukan fundus, sering dengan confidence tinggi. Karena itu prediksi baru ditampilkan kalau gambar lolos dua pemeriksaan (`input_gate` di `inference.py`):
+1. **Sudut gelap.** Citra fundus punya bidang pandang bulat dengan sudut hitam.
+2. **Jarak Mahalanobis** fitur 1280 dimensi (global average pooling layer terakhir) ke rata-rata fitur tiap kelas di data training. Aktif kalau `app/models/03/ood_stats.npz` ada. File ini dibuat oleh notebook 07.
+
+Gambar yang tidak lolos tetap bisa diprediksi lewat centang "Tetap tampilkan prediksi", dengan peringatan. Tanpa `ood_stats.npz`, hanya pemeriksaan sudut gelap yang aktif (threshold default 0.10).
+
 ## Konsistensi preprocessing
 `inference.preprocess` mengikuti pipeline training: crop border hitam (threshold 10) → pad persegi → resize 256
 (bilinear) → JPG q95 → resize 224 → normalisasi ImageNet. Sudah dicek: probabilitas app untuk contoh B/C hampir sama

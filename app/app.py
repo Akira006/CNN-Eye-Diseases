@@ -5,6 +5,7 @@ COMP6826001 Deep Learning, Final Project, BINUS University.
 Jalankan dari root repo:
     streamlit run app/app.py
 """
+import time
 from pathlib import Path
 
 import numpy as np
@@ -14,12 +15,13 @@ import streamlit.components.v1 as components
 import torch
 from PIL import Image, UnidentifiedImageError
 
-from inference import (CLASS_INFO, cam_outside_ratio, fundus_check, list_samples, load_model, overlay_cam,
-                       predict_with_gradcam, preprocess)
+from inference import (CLASS_INFO, cam_outside_ratio, fundus_check, input_gate, list_samples, load_model, load_ood,
+                       overlay_cam, predict_with_gradcam, preprocess)
 
 APP_DIR = Path(__file__).resolve().parent
 ROOT = APP_DIR.parent
 MODEL_PATH = APP_DIR / 'models' / '03' / 'best_model_for_app.pt'
+OOD_PATH = APP_DIR / 'models' / '03' / 'ood_stats.npz'    # hasil notebook 07; kalau belum ada, hanya cek sudut gelap
 SAMPLE_DIR = APP_DIR / 'samples'
 OUT = ROOT / 'outputs'
 
@@ -38,7 +40,7 @@ torch.set_num_threads(2)
 # Tema default dark. Streamlit sendiri hanya mengikuti setelan sistem dan menulis "System" ke browser saat load,
 # jadi kunjungan pertama (belum ada penanda) dipaksa ke Dark lalu halaman dimuat ulang sekali. Setelah itu pengguna
 # bebas pindah ke Light atau System lewat menu titik tiga di kanan atas (Settings), dan pilihannya tidak ditimpa lagi.
-components.html("""<script>
+_THEME_JS = """<script>
 try {
   const w = window.parent;
   if (w.localStorage.getItem('eye_app_theme_init') === null) {
@@ -47,12 +49,21 @@ try {
     w.location.reload();
   }
 } catch (e) {}
-</script>""", height=0)
+</script>"""
+if hasattr(st, 'iframe'):          # Streamlit baru: components.html dijadwalkan dihapus
+    st.iframe(_THEME_JS, height=1)
+else:
+    components.html(_THEME_JS, height=0)
 
 
 @st.cache_resource(show_spinner='Memuat model...')
 def get_model():
     return load_model(MODEL_PATH)
+
+
+@st.cache_resource
+def get_ood():
+    return load_ood(OOD_PATH)
 
 
 @st.cache_data
@@ -161,56 +172,80 @@ with tab_pred:
         if img is None:
             st.info('Upload gambar atau pilih contoh di sebelah kiri. Hasilnya muncul di sini.')
         else:
-            for w in fundus_check(img):
-                st.warning(f'Gambar ini mungkin bukan citra fundus. {w} Hasil prediksi bisa jadi tidak bermakna.')
-
             with st.spinner('Memprediksi...'):
+                t0 = time.perf_counter()
                 x, img224 = preprocess(img, meta)
-                probs, cam, top = predict_with_gradcam(model, x)
+                probs, cam, top, feat = predict_with_gradcam(model, x)
+                gate = input_gate(img, feat, get_ood())
+                infer_ms = (time.perf_counter() - t0) * 1000
             order = np.argsort(probs)[::-1]
             pred, conf = CLASSES[top], float(probs[top])
             margin = float(probs[order[0]] - probs[order[1]])
 
-            with st.container(border=True):
-                m1, m2, m3 = st.columns(3)
-                m1.metric('Prediksi', pretty(pred))
-                m2.metric('Confidence', f'{conf * 100:.1f}%')
+            show = gate['accepted']
+            if not gate['accepted']:
+                st.error('**Gambar ini kemungkinan bukan citra fundus, jadi prediksinya tidak ditampilkan.** '
+                         + ' '.join(gate['reasons'])
+                         + ' Model ini hanya mengenal 4 kelas fundus dan akan tetap memilih salah satunya untuk gambar '
+                           'apa pun, sering dengan confidence tinggi, jadi hasilnya tidak bermakna.')
+                show = st.checkbox('Tetap tampilkan prediksi (tidak disarankan)', key='force_show')
+            else:
+                for w in fundus_check(img):
+                    st.warning(f'Gambar ini mungkin bukan citra fundus. {w} Hasil prediksi bisa jadi tidak bermakna.')
+
+            if show:
+                if not gate['accepted']:
+                    st.warning('Prediksi di bawah ditampilkan atas permintaan, untuk gambar yang tidak lolos pemeriksaan '
+                               'input. Jangan dipakai sebagai hasil.')
+                with st.container(border=True):
+                    m1, m2, m3 = st.columns([2.2, 1, 1.4])
+                    m1.metric('Prediksi', pretty(pred))
+                    m2.metric('Confidence', f'{conf * 100:.1f}%')
+                    if sample is not None:
+                        m3.metric('Label asli', pretty(sample['label']))
+                    st.write(CLASS_INFO[pred][1])
+
                 if sample is not None:
-                    m3.metric('Label asli', pretty(sample['label']))
-                st.write(CLASS_INFO[pred][1])
+                    if sample['label'] == pred:
+                        st.success('Prediksi sesuai dengan label asli.')
+                    else:
+                        st.error(f"Prediksi tidak sesuai. Label asli: {pretty(sample['label'])}. Contoh ini sengaja "
+                                 'tetap ditampilkan karena model memang bisa salah, termasuk saat confidence-nya tinggi.')
 
-            if sample is not None:
-                if sample['label'] == pred:
-                    st.success('Prediksi sesuai dengan label asli.')
-                else:
-                    st.error(f"Prediksi tidak sesuai. Label asli: {pretty(sample['label'])}. Contoh ini sengaja "
-                             'tetap ditampilkan karena model memang bisa salah, termasuk saat confidence-nya tinggi.')
+                if conf < LOW_CONF or margin < LOW_MARGIN:
+                    st.warning(f'Model kurang yakin (confidence {conf * 100:.0f}%, selisih dengan kelas kedua '
+                               f'{margin * 100:.0f} poin persentase). Anggap hasil ini petunjuk yang lemah.')
 
-            if conf < LOW_CONF or margin < LOW_MARGIN:
-                st.warning(f'Model kurang yakin (confidence {conf * 100:.0f}%, selisih dengan kelas kedua '
-                           f'{margin * 100:.0f} poin persentase). Anggap hasil ini petunjuk yang lemah.')
+                st.markdown('**Probabilitas tiap kelas**')
+                for i in order:
+                    c1, c2 = st.columns([1.2, 3])
+                    c1.write(pretty(CLASSES[i]))
+                    c2.progress(float(probs[i]), text=f'{probs[i] * 100:.1f}%')
 
-            st.markdown('**Probabilitas tiap kelas**')
-            for i in order:
-                c1, c2 = st.columns([1.2, 3])
-                c1.write(pretty(CLASSES[i]))
-                c2.progress(float(probs[i]), text=f'{probs[i] * 100:.1f}%')
+                st.markdown('**Grad-CAM: bagian gambar yang paling memengaruhi prediksi**')
+                target = st.selectbox('Kelas yang dijelaskan', CLASSES, index=int(top), format_func=pretty)
+                t_idx = CLASSES.index(target)
+                if t_idx != top:
+                    _, cam, _, _ = predict_with_gradcam(model, x, target=t_idx)
+                g1, g2 = st.columns(2)
+                g1.image(img224, caption='Setelah preprocessing (crop dan resize 224)', width='stretch')
+                g2.image(overlay_cam(img224, cam), caption=f'Grad-CAM untuk {pretty(target)} (merah = pengaruh terbesar)',
+                         width='stretch')
+                outside = cam_outside_ratio(img224, cam)
+                st.caption(f'Atensi di luar area retina: {outside * 100:.1f}%.')
+                if outside > HIGH_OUTSIDE:
+                    st.info('Sebagian besar perhatian model jatuh di luar retina (background atau border). Prediksi '
+                            'mungkin ikut dipengaruhi bentuk dan ukuran gambar, bukan hanya tanda penyakit. '
+                            'Ini indikasi shortcut learning.')
 
-            st.markdown('**Grad-CAM: bagian gambar yang paling memengaruhi prediksi**')
-            target = st.selectbox('Kelas yang dijelaskan', CLASSES, index=int(top), format_func=pretty)
-            t_idx = CLASSES.index(target)
-            if t_idx != top:
-                _, cam, _ = predict_with_gradcam(model, x, target=t_idx)
-            g1, g2 = st.columns(2)
-            g1.image(img224, caption='Setelah preprocessing (crop dan resize 224)', width='stretch')
-            g2.image(overlay_cam(img224, cam), caption=f'Grad-CAM untuk {pretty(target)} (merah = pengaruh terbesar)',
-                     width='stretch')
-            outside = cam_outside_ratio(img224, cam)
-            st.caption(f'Atensi di luar area retina: {outside * 100:.1f}%.')
-            if outside > HIGH_OUTSIDE:
-                st.info('Sebagian besar perhatian model jatuh di luar retina (background atau border). Prediksi '
-                        'mungkin ikut dipengaruhi bentuk dan ukuran gambar, bukan hanya tanda penyakit. '
-                        'Ini indikasi shortcut learning.')
+            with st.expander('Detail pemeriksaan input'):
+                st.markdown(
+                    f"- Porsi sudut gelap: **{gate['corner'] * 100:.0f}%** (minimal {gate['corner_threshold'] * 100:.0f}%) "
+                    f"{'lolos' if gate['corner_ok'] else 'tidak lolos'}\n"
+                    + (f"- Jarak Mahalanobis fitur: **{gate['maha']:.0f}** (maksimal {gate['maha_threshold']:.0f}) "
+                       f"{'lolos' if gate['maha_ok'] else 'tidak lolos'}\n" if gate['maha'] is not None
+                       else '- Jarak Mahalanobis: belum aktif (`ood_stats.npz` belum ada)\n')
+                    + f'- Waktu preprocessing, prediksi, Grad-CAM, dan pemeriksaan: {infer_ms:.0f} ms di CPU')
 
             if sample is not None:
                 st.caption(f"Sumber contoh: {sample['source']}, file asli `{sample['original_file']}` "
@@ -319,6 +354,8 @@ test macro-F1 rata-rata per site {meta.get('test_mean_per_site_f1', float('nan')
   mungkin mengenali sumber gambar, bukan penyakitnya.
 - Glaucoma di Dataset B memakai label optic disc cupping sebagai proxy.
 - Performa pada kamera atau rumah sakit yang tidak ada di data training belum diuji.
+- Pemeriksaan input (sudut gelap dan jarak fitur Mahalanobis) menolak gambar yang kemungkinan bukan fundus, tapi tidak
+  sempurna: gambar non-fundus berlatar gelap bisa lolos, dan fundus yang di-crop rapat bisa tertolak.
 - Gambar yang kamu upload hanya diproses di memori untuk prediksi. App tidak menyimpannya.
 
 Kode, notebook, dan hasil lengkap ada di repository GitHub project ini.

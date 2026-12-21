@@ -1,8 +1,10 @@
 # Progress Final Project: Eye Disease Classification (sampai app Streamlit)
 
 **COMP6826001 Deep Learning, BINUS University**
-Status per 19 Desember 2026: **semua eksperimen training (notebook 01–05) dan app Streamlit selesai**. Yang tersisa: pastikan deploy jalan, report, video.
+Status per 21 Desember 2026: **semua eksperimen training (notebook 01–05b) dan app Streamlit selesai**. Yang tersisa: pastikan deploy jalan, report, video.
 
+> **Baru sejak update 19 Desember:** notebook 05b (FedAvg dengan 10 epoch lokal) di bagian 4 dan grafik baru di bagian 5.
+>
 > **Baru sejak update 15 Desember:** bagian 8 (app Streamlit: fitur, dokumentasi kode, hasil uji, cara jalanin dan deploy), lokasi file app di bagian 7, dan daftar to-do yang diperbarui di bagian 9.
 
 Dokumen ini buat teman kelompok yang belum ikut dari awal: apa yang sudah dikerjakan, kenapa diputuskan begitu, hasilnya apa, dan apa artinya. Detail lengkap (konfigurasi, angka per seed dan per kelas, riwayat keputusan, masalah dan perbaikannya) ada di [`docs/progress_detail.md`](progress_detail.md). Detail teknis lain ada di [`README.md`](../README.md), [`data/README.md`](../data/README.md), dan [`docs/experiments_03_04.md`](experiments_03_04.md).
@@ -25,6 +27,7 @@ Kita membangun CNN untuk mengklasifikasi citra fundus retina ke 4 kelas (`catara
 | **Federated Learning (FL)** | Tiap site training di datanya sendiri, lalu cuma kirim **weight model** ke server. Server merata-rata weight-nya, lalu model gabungan dikirim balik. Data nggak pernah keluar dari site. |
 | **FedAvg** | Algoritma FL dasar: rata-rata weight, dibobot jumlah data tiap site. |
 | **FedProx** | FedAvg + penalti supaya model lokal nggak melenceng terlalu jauh dari model global. Dirancang untuk data antar site yang beda distribusi. |
+| **Epoch lokal** | Berapa kali tiap client melatih datanya sendiri dalam satu round sebelum weight dikirim ke server. |
 | **Round** | Satu siklus FL: kirim model → training lokal → agregasi. |
 | **Non-IID** | Distribusi data antar site berbeda (kelas, kamera, populasi). Ini musuh utama FL. |
 | **Macro-F1** | Rata-rata F1 semua kelas, dengan bobot sama per kelas. Dipakai karena kelasnya nggak seimbang. |
@@ -145,20 +148,38 @@ Model A memprediksi 88% gambar B sebagai DR. **Model single-site nggak generaliz
 - Karena jumlah round dan epoch lokal sama-sama berubah, efek keduanya nggak bisa dipisahkan.
 - Budget training di 05 lebih besar dari pooled, jadi hasil 05 dilaporkan sebagai eksperimen tambahan. **Hasil utama tetap notebook 04.**
 
+### Notebook 05b: FedAvg dengan 10 epoch lokal (`05b_fl_convergence_ep10.ipynb`, eksperimen tambahan)
+**Pertanyaan:** kalau tiap client training lebih lama per round, apakah skor FL masih bisa naik?
+
+- Sama dengan notebook 05, kecuali **10 epoch lokal per round** dan maksimal 75 round. Hasil 05 nggak ditimpa, hasil 05b ada di `outputs/05b_fl_convergence_ep10/`.
+
+| Training | Test A | Test B | Test C | **Rata-rata per site** | Gap closed |
+|---|---|---|---|---|---|
+| FedAvg 30 round, 1 epoch lokal (04) | 0.832 ± 0.048 | 0.623 ± 0.058 | 0.825 ± 0.024 | 0.760 ± 0.006 | 64.1 % |
+| FedAvg konvergen, 2 epoch lokal (05) | 0.858 ± 0.036 | 0.660 ± 0.028 | 0.845 ± 0.012 | 0.788 ± 0.020 | 71.7 % |
+| FedAvg konvergen, 10 epoch lokal (05b) | 0.883 ± 0.011 | 0.674 ± 0.015 | 0.855 ± 0.017 | **0.804 ± 0.004** | **76.2 %** |
+| pooled | 0.912 ± 0.014 | 0.847 ± 0.004 | 0.914 ± 0.014 | 0.891 ± 0.009 | 100 % |
+
+**Kesimpulan (hati-hati menafsirkan):**
+- Ini skor FL tertinggi sejauh ini (0.804, gap tertutup 76%) dan paling stabil antar seed. Site B nggak turun, malah sedikit naik (0.674).
+- Dibanding FedAvg 30 round (04), naiknya +0.044 dan konsisten di 3 seed (p = 0.018). Dibanding 2 epoch lokal (05), naiknya +0.016 dan nggak signifikan (p = 0.30).
+- Tapi gap ke pooled masih ±0.09, dan B masih di bawah single-site B (0.751). Jadi lebih banyak training lokal membantu, tapi nggak menghapus masalah heterogenitas data antar site.
+- Budget-nya jauh di atas pooled (round 31–49 × 10 epoch lokal, ±6 jam GPU untuk 3 seed), dan setting ini dipilih setelah melihat hasil 04 dan 05. Jadi ini eksplorasi, **hasil utama tetap notebook 04**.
+
 ---
 
 ## 5. Gambaran besar hasil
 
-![Perbandingan semua setting](../outputs/05_fl_convergence/figures/all_settings_incl_04.png)
+![Perbandingan semua setting](../outputs/05b_fl_convergence_ep10/figures/all_settings_incl_04_05.png)
 
 Urutan rata-rata macro-F1 per site:
 
-**single-site (±0.52) < FedAvg/FedProx 30 round (±0.76) < FedAvg konvergen (0.79) < pooled (0.89)**
+**single-site (±0.52) < FedAvg/FedProx 30 round (±0.76) < FedAvg konvergen 2 epoch lokal (0.79) < FedAvg konvergen 10 epoch lokal (0.80) < pooled (0.89)**
 
 Pesan utama untuk report dan video:
 1. Model yang dilatih di satu sumber data **nggak bisa dipercaya** di sumber lain (zero-shot ±0.3).
 2. Menggabungkan data (pooled) menyelesaikan masalah itu, tapi di dunia nyata sering nggak boleh.
-3. FL memberi sebagian besar manfaat pooled (±65–72% gap tertutup) **tanpa memindahkan data pasien**, dengan harga: site kecil (B) dan kelas yang cuma ada di satu site (cataract) dirugikan.
+3. FL memberi sebagian besar manfaat pooled (±64–76% gap tertutup, tergantung lama training) **tanpa memindahkan data pasien**, dengan harga: site kecil (B) dan kelas yang cuma ada di satu site (cataract) dirugikan.
 
 ---
 
@@ -177,8 +198,8 @@ Pesan utama untuk report dan video:
 
 | Butuh apa | Lokasi |
 |---|---|
-| Notebook | `notebooks/01_…` s.d. `notebooks/05_…` |
-| Tabel hasil (CSV) | `outputs/<notebook>/results/` (paling lengkap: `outputs/05_fl_convergence/results/summary_all_settings_incl_04.csv`) |
+| Notebook | `notebooks/01_…` s.d. `notebooks/05b_…` |
+| Tabel hasil (CSV) | `outputs/<notebook>/results/` (paling lengkap: `outputs/05b_fl_convergence_ep10/results/summary_all_settings_incl_04_05.csv`) |
 | Figure untuk report | `outputs/<notebook>/figures/` (confusion matrix, Grad-CAM, heatmap lintas site, kurva konvergensi) |
 | Model untuk app | `app/models/01` (E3, dataset A), `app/models/03` (**pooled, rekomendasi untuk app**), `app/models/04` (FL terbaik) |
 | Detail dataset & lisensi | `data/README.md` |

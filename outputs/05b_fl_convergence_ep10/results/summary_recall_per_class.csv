@@ -1,0 +1,4 @@
+test site,A,A,A,A,B,B,B,B,C,C,C,C
+kelas,cataract,diabetic_retinopathy,glaucoma,normal,cataract,diabetic_retinopathy,glaucoma,normal,cataract,diabetic_retinopathy,glaucoma,normal
+setting,,,,,,,,,,,,
+fedavg_long,0.9132791327913279,0.9041916167664671,0.9021164021164022,0.8142857142857144,,0.8703703703703703,0.7948717948717948,0.5586854460093896,,0.9638364779874213,0.6764132553606238,0.9666666666666667
