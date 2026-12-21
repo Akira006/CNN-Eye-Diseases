@@ -47,7 +47,7 @@ docs/        Progress summary & detail, protokol eksperimen, contribution log
 | 05 | `notebooks/05_fl_convergence.ipynb` | Eksperimen tambahan: FedAvg sampai konvergen (maks 100 round, 2 epoch lokal, patience 10), dibandingkan dengan FL 30 round & pooled | ✅ |
 | 05b | `notebooks/05b_fl_convergence_ep10.ipynb` | Eksperimen tambahan: sama dengan 05, tapi 10 epoch lokal per round dan maks 75 round | ✅ |
 | 06 | `notebooks/06_training_analysis.ipynb` | Run ulang 1 seed (E1–E5, single-site, pooled, FedAvg) dengan logging lengkap per epoch: train/val loss dan metrik, grad norm, memori GPU, RAM | ✅ |
-| 07 | `notebooks/07_pooled_error_ood_cost.ipynb` | Model app (pooled): error analysis, kalibrasi gerbang non-fundus (`ood_stats.npz`), biaya komputasi inferensi | ⏳ |
+| 07 | `notebooks/07_pooled_error_ood_cost.ipynb` | Model app (pooled): error analysis, kalibrasi gerbang non-fundus (`ood_stats.npz`), biaya komputasi inferensi | ✅ |
 
 ---
 
@@ -172,6 +172,53 @@ Sumber: `outputs/06_training_analysis/results/training_behavior_corrected.csv`, 
 - Gradien tidak meledak (norma maksimal ±23). Step yang dilewati AMP GradScaler (1–3 per run, 111 di FedAvg) adalah perilaku normal mixed precision. Di FL jumlahnya tinggi karena GradScaler dibuat ulang tiap round per client; ini juga terjadi di notebook 04 (±2% step, ±4,5% untuk site B).
 - Angka test 1 seed ini dekat dengan run lama seed 42 (selisih ≤ 0.02). Hasil utama tetap 3 seed di notebook 01, 03, 04.
 - Di log notebook, baris FedAvg tertulis `ep01`, `ep02`, dst. Itu nomor **round** (label log dipakai bersama semua setting). Kolom `epoch` di `history_fedavg_s42.csv` juga berarti round.
+
+### Notebook 07: Error analysis, gerbang non-fundus, biaya inferensi
+Model: `pooled_s123` (model app). Tanpa training. Sumber: `outputs/07_pooled_error_ood_cost/results/`.
+
+**Error analysis (test, 1.197 gambar):** 90 salah (7,5%). Akurasi A 0,926, B 0,877, C 0,936.
+
+| Pasangan tertukar terbanyak | n | Porsi dari kelas asli | Confidence rata-rata |
+|---|---|---|---|
+| C: glaucoma → normal | 22 | 12,9% | 0,82 |
+| A: glaucoma → normal | 18 | 14,3% | 0,92 |
+| B: DR → normal | 11 | 20,4% | 0,91 |
+| A: normal → glaucoma | 7 | 5,0% | 0,78 |
+| C: normal → glaucoma | 5 | 4,2% | 0,87 |
+| B: glaucoma → normal | 4 | 30,8% | 0,97 |
+
+- Sebagian besar kesalahan adalah penyakit yang diprediksi **normal** (false negative), terutama glaucoma.
+- Gambar yang salah punya confidence dan margin lebih rendah (signifikan di ketiga site, Mann-Whitney p ≤ 0,0002). Tapi 46 dari 90 kesalahan tetap punya confidence ≥ 0,9. ECE 0,047.
+- Kualitas gambar (kecerahan, kontras, ketajaman, luas area fundus) dan atensi Grad-CAM di luar retina **tidak** berbeda konsisten antara gambar benar dan salah. Hanya kecerahan di A (p = 0,045) dan kontras di C (p = 0,032) yang signifikan, dan arahnya tidak sama. Jadi kesalahan tidak bisa dijelaskan oleh kualitas gambar saja.
+- Pola visual per gambar (misalnya cupping yang samar atau label yang meragukan) perlu dilihat manual: `errors_for_review.csv` (kolom `analysis` kosong) dan `figures/pooled_errors_*.png`.
+
+**Gerbang non-fundus (dipasang di app, `app/models/03/ood_stats.npz`):**
+
+| Data | n | Ditolak sudut gelap | Ditolak Mahalanobis | Ditolak gabungan |
+|---|---|---|---|---|
+| Fundus test A | 556 | 0,9% | 0,7% | 1,6% |
+| Fundus test B | 138 | 5,8% | 2,9% | **8,0%** |
+| Fundus test C | 503 | 0% | 2,6% | 2,6% |
+| CIFAR-10 (non-fundus) | 1.000 | 91,1% | 99,1% | 99,9% |
+| Foto natural-images Kaggle | 15 | 86,7% | 100% | 100% |
+| Sintetis (warna polos, noise, gradien, lingkaran) | 200 | 99,0% | 51,0% | 99,0% |
+
+- Threshold: sudut gelap ≥ 0,09 (menolak 0,99% fundus train+val), Mahalanobis ≤ 3.341 (persentil 99 val fundus, kovarians Ledoit-Wolf).
+- AUROC fundus vs non-fundus: Mahalanobis 0,980, sudut gelap 0,992, **max softmax (confidence) cuma 0,680**. Confidence tidak bisa dipakai untuk menolak input aneh.
+- Fundus dari site B paling sering tertolak (8%), karena sebagian gambar MuReD tidak punya sudut gelap penuh.
+- Data non-fundus dari Kaggle hanya 15 gambar (yang ter-attach ternyata output notebook "natural-images", bukan dataset lengkapnya). Pengujian terutama bertumpu pada CIFAR-10 (gambar 32×32 di-upscale) dan gambar sintetis.
+- Dicek ulang di app: 20/20 contoh fundus lolos, dan kedua meme yang sebelumnya diprediksi DR 100% dan glaucoma 86% sekarang ditolak oleh kedua lapis.
+
+**Biaya inferensi (`inference_cost.json`):**
+
+| Item | Nilai |
+|---|---|
+| Parameter, ukuran | 4,01 juta, checkpoint 15,6 MB + `ood_stats.npz` 5,8 MB |
+| FLOPs | 0,77 GFLOPs (0,38 GMACs) per gambar 224×224 |
+| CPU 2 thread, model saja | 32 ms per gambar (p95 35 ms), batch 16: 29 gambar/detik |
+| CPU 2 thread, pipeline app lengkap (preprocessing + prediksi + Grad-CAM + gerbang) | 219 ms per gambar (p95 246 ms) |
+| GPU T4 | batch 1: 8,5 ms (117 gambar/detik, 114 MB). Batch 32: 39 ms (820 gambar/detik, 433 MB) |
+| RAM app (proses terpisah) | 602 MB setelah import, 651 MB setelah model dimuat, puncak 803 MB saat inferensi |
 
 ### Notebook 05b: FedAvg dengan 10 epoch lokal (eksperimen tambahan)
 Sumber: `outputs/05b_fl_convergence_ep10/results/summary_all_settings_incl_04_05.csv` & `convergence_summary.csv`. Sama dengan notebook 05, kecuali **10 epoch lokal per round** dan maks 75 round. Dijalankan untuk melihat apakah skor FedAvg masih bisa naik setelah notebook 05.

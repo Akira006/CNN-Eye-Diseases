@@ -1,9 +1,9 @@
 # Progress Final Project: Eye Disease Classification (sampai app Streamlit)
 
 **COMP6826001 Deep Learning, BINUS University**
-Status per 21 Desember 2026: **semua eksperimen training (notebook 01–06) dan app Streamlit selesai**. Notebook 07 (error analysis model app, gerbang non-fundus, biaya inferensi) menunggu dijalankan. Yang tersisa: pastikan deploy jalan, report, video.
+Status per 21 Desember 2026: **semua eksperimen training (notebook 01–06) dan app Streamlit selesai**. Notebook 07 (error analysis model app, gerbang non-fundus, biaya inferensi) juga selesai, dan gerbang non-fundus sudah aktif di app. Yang tersisa: pastikan deploy jalan, report, video.
 
-> **Baru 21 Desember:** notebook 06 (kurva training lengkap untuk bagian 12 form) di bagian 4, dan app sekarang menolak gambar non-fundus (bagian 8).
+> **Baru 21 Desember:** notebook 06 (kurva training lengkap untuk bagian 12 form) dan notebook 07 (error analysis, gerbang non-fundus, biaya inferensi) di bagian 4. App sekarang menolak gambar non-fundus (bagian 8).
 >
 > **Baru sejak update 19 Desember:** notebook 05b (FedAvg dengan 10 epoch lokal) di bagian 4 dan grafik baru di bagian 5.
 >
@@ -191,6 +191,57 @@ Model A memprediksi 88% gambar B sebagai DR. **Model single-site nggak generaliz
 - Gradien tidak meledak (norma maksimal ±23). Step yang dilewati AMP GradScaler (1–3 per run, 111 di FedAvg) adalah perilaku normal mixed precision. Di FL jumlahnya tinggi karena GradScaler dibuat ulang tiap round per client; ini juga terjadi di notebook 04 (±2% step, ±4,5% untuk site B).
 - Angka test 1 seed ini dekat dengan run lama seed 42 (selisih ≤ 0.02). Hasil utama tetap 3 seed di notebook 01, 03, 04.
 - Di log notebook, baris FedAvg tertulis `ep01`, `ep02`, dst. Itu nomor **round** (label log dipakai bersama semua setting). Kolom `epoch` di `history_fedavg_s42.csv` juga berarti round.
+
+---
+
+### Notebook 07: Error analysis model app, gerbang non-fundus, biaya inferensi (`07_pooled_error_ood_cost.ipynb`)
+**Kenapa:** form bagian 14 minta error analysis yang mencari pola untuk model yang dipakai, bagian 15 minta robustness dan biaya komputasi, dan app sebelumnya yakin salah untuk gambar random (meme diprediksi DR 100%).
+
+Model: `pooled_s123` (model app). Tanpa training. Sumber: `outputs/07_pooled_error_ood_cost/results/`.
+
+**Error analysis (test, 1.197 gambar):** 90 salah (7,5%). Akurasi A 0,926, B 0,877, C 0,936.
+
+| Pasangan tertukar terbanyak | n | Porsi dari kelas asli | Confidence rata-rata |
+|---|---|---|---|
+| C: glaucoma → normal | 22 | 12,9% | 0,82 |
+| A: glaucoma → normal | 18 | 14,3% | 0,92 |
+| B: DR → normal | 11 | 20,4% | 0,91 |
+| A: normal → glaucoma | 7 | 5,0% | 0,78 |
+| C: normal → glaucoma | 5 | 4,2% | 0,87 |
+| B: glaucoma → normal | 4 | 30,8% | 0,97 |
+
+- Sebagian besar kesalahan adalah penyakit yang diprediksi **normal** (false negative), terutama glaucoma.
+- Gambar yang salah punya confidence dan margin lebih rendah (signifikan di ketiga site, Mann-Whitney p ≤ 0,0002). Tapi 46 dari 90 kesalahan tetap punya confidence ≥ 0,9. ECE 0,047.
+- Kualitas gambar (kecerahan, kontras, ketajaman, luas area fundus) dan atensi Grad-CAM di luar retina **tidak** berbeda konsisten antara gambar benar dan salah. Hanya kecerahan di A (p = 0,045) dan kontras di C (p = 0,032) yang signifikan, dan arahnya tidak sama. Jadi kesalahan tidak bisa dijelaskan oleh kualitas gambar saja.
+- Pola visual per gambar (misalnya cupping yang samar atau label yang meragukan) perlu dilihat manual: `errors_for_review.csv` (kolom `analysis` kosong) dan `figures/pooled_errors_*.png`.
+
+**Gerbang non-fundus (dipasang di app, `app/models/03/ood_stats.npz`):**
+
+| Data | n | Ditolak sudut gelap | Ditolak Mahalanobis | Ditolak gabungan |
+|---|---|---|---|---|
+| Fundus test A | 556 | 0,9% | 0,7% | 1,6% |
+| Fundus test B | 138 | 5,8% | 2,9% | **8,0%** |
+| Fundus test C | 503 | 0% | 2,6% | 2,6% |
+| CIFAR-10 (non-fundus) | 1.000 | 91,1% | 99,1% | 99,9% |
+| Foto natural-images Kaggle | 15 | 86,7% | 100% | 100% |
+| Sintetis (warna polos, noise, gradien, lingkaran) | 200 | 99,0% | 51,0% | 99,0% |
+
+- Threshold: sudut gelap ≥ 0,09 (menolak 0,99% fundus train+val), Mahalanobis ≤ 3.341 (persentil 99 val fundus, kovarians Ledoit-Wolf).
+- AUROC fundus vs non-fundus: Mahalanobis 0,980, sudut gelap 0,992, **max softmax (confidence) cuma 0,680**. Confidence tidak bisa dipakai untuk menolak input aneh.
+- Fundus dari site B paling sering tertolak (8%), karena sebagian gambar MuReD tidak punya sudut gelap penuh.
+- Data non-fundus dari Kaggle hanya 15 gambar (yang ter-attach ternyata output notebook "natural-images", bukan dataset lengkapnya). Pengujian terutama bertumpu pada CIFAR-10 (gambar 32×32 di-upscale) dan gambar sintetis.
+- Dicek ulang di app: 20/20 contoh fundus lolos, dan kedua meme yang sebelumnya diprediksi DR 100% dan glaucoma 86% sekarang ditolak oleh kedua lapis.
+
+**Biaya inferensi (`inference_cost.json`):**
+
+| Item | Nilai |
+|---|---|
+| Parameter, ukuran | 4,01 juta, checkpoint 15,6 MB + `ood_stats.npz` 5,8 MB |
+| FLOPs | 0,77 GFLOPs (0,38 GMACs) per gambar 224×224 |
+| CPU 2 thread, model saja | 32 ms per gambar (p95 35 ms), batch 16: 29 gambar/detik |
+| CPU 2 thread, pipeline app lengkap (preprocessing + prediksi + Grad-CAM + gerbang) | 219 ms per gambar (p95 246 ms) |
+| GPU T4 | batch 1: 8,5 ms (117 gambar/detik, 114 MB). Batch 32: 39 ms (820 gambar/detik, 433 MB) |
+| RAM app (proses terpisah) | 602 MB setelah import, 651 MB setelah model dimuat, puncak 803 MB saat inferensi |
 
 ---
 

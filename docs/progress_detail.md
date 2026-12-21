@@ -1,7 +1,7 @@
 # Progress Detail: Eye Disease Classification (COMP6826001)
 
 **COMP6826001 Deep Learning, BINUS University**
-Status per 21 Desember 2026 (notebook 06 selesai, notebook 07 menunggu dijalankan).
+Status per 21 Desember 2026 (notebook 06 dan 07 selesai, gerbang non-fundus aktif di app).
 
 Dokumen ini pelengkap [`progress_summary.md`](progress_summary.md). Summary berisi gambaran besar. Dokumen ini berisi semua detail yang ada di balik gambaran itu: keputusan desain beserta alasannya, alternatif yang sempat dipertimbangkan lalu ditolak, konfigurasi lengkap tiap notebook, angka per seed dan per kelas, masalah yang ditemui dan cara memperbaikinya, sampai detail app. Semua angka diambil dari file di `outputs/` dan output sel notebook di `notebooks/`.
 
@@ -740,6 +740,66 @@ Figure: `convergence_val_curves.png`, `learning_curves.png`, `cross_site_macro_f
 **Koreksi tabel indikasi.** Aturan otomatis di notebook (`training_behavior.csv`) menandai semua run dengan "gradien besar/non-finite" karena menghitung step yang dilewati AMP sebagai masalah. Tabel `training_behavior_corrected.csv` dibuat ulang dari `history_*.csv` di luar Kaggle dengan aturan yang sama kecuali bagian gradien: step AMP dipisah ke kolom `amp_skipped_steps`, dan "gradien meledak" hanya kalau norma gradien finite > 100.
 
 Figure: `training_curves_datasetA.png`, `training_curves_multisite.png`, `training_curves_fl.png`, `loss_per_site.png`.
+
+---
+
+### 10.8 Notebook 07: Error analysis model app, gerbang non-fundus, biaya inferensi
+
+**Kenapa dibuat.** (1) Form bagian 14 minta error analysis yang mencari pola, dan sebelumnya analisis kesalahan mendalam hanya ada untuk model A, bukan model pooled yang dipakai app. (2) App memberi prediksi yakin untuk gambar apa pun: dua meme diprediksi DR 100% dan glaucoma 86% tanpa peringatan, karena `fundus_check` lama hanya mengecek kegelapan, warna merah, dan saturasi. (3) Bagian 15 minta biaya komputasi termasuk memori.
+
+**Metode gerbang.** Lapis 1: porsi piksel gelap (maks channel ≤ 20) di 4 sudut 16×16 gambar 128×128; threshold = nilai terbesar dari 0,00–0,50 yang menolak ≤ 1% fundus train+val. Lapis 2: jarak Mahalanobis minimum fitur 1280 dimensi (global average pooling `features[-1]`) ke rata-rata fitur tiap kelas, kovarians bersama dari train fundus dengan shrinkage Ledoit-Wolf (shrinkage 0,010); threshold = persentil 99 skor val fundus (Lee et al., 2018). Diuji di test fundus dan gambar non-fundus, dibandingkan dengan max softmax probability (Hendrycks & Gimpel, 2017). Notebook memberi status "AMAN dipasang di app" kalau fundus test tertolak ≤ 5% dan non-fundus tertolak ≥ 90%; hasil run: AMAN (fundus test tertolak 2,8% total).
+
+**Lingkungan:** Kaggle Tesla T4, 4 CPU, RAM 32 GB. Checkpoint diambil dari Kaggle Model `finpro-dl-best-model-03` (tag `pooled_s123`, val 0,9076). CIFAR-10 test 1.000 gambar diunduh dari internet.
+
+Model: `pooled_s123` (model app). Tanpa training. Sumber: `outputs/07_pooled_error_ood_cost/results/`.
+
+**Error analysis (test, 1.197 gambar):** 90 salah (7,5%). Akurasi A 0,926, B 0,877, C 0,936.
+
+| Pasangan tertukar terbanyak | n | Porsi dari kelas asli | Confidence rata-rata |
+|---|---|---|---|
+| C: glaucoma → normal | 22 | 12,9% | 0,82 |
+| A: glaucoma → normal | 18 | 14,3% | 0,92 |
+| B: DR → normal | 11 | 20,4% | 0,91 |
+| A: normal → glaucoma | 7 | 5,0% | 0,78 |
+| C: normal → glaucoma | 5 | 4,2% | 0,87 |
+| B: glaucoma → normal | 4 | 30,8% | 0,97 |
+
+- Sebagian besar kesalahan adalah penyakit yang diprediksi **normal** (false negative), terutama glaucoma.
+- Gambar yang salah punya confidence dan margin lebih rendah (signifikan di ketiga site, Mann-Whitney p ≤ 0,0002). Tapi 46 dari 90 kesalahan tetap punya confidence ≥ 0,9. ECE 0,047.
+- Kualitas gambar (kecerahan, kontras, ketajaman, luas area fundus) dan atensi Grad-CAM di luar retina **tidak** berbeda konsisten antara gambar benar dan salah. Hanya kecerahan di A (p = 0,045) dan kontras di C (p = 0,032) yang signifikan, dan arahnya tidak sama. Jadi kesalahan tidak bisa dijelaskan oleh kualitas gambar saja.
+- Pola visual per gambar (misalnya cupping yang samar atau label yang meragukan) perlu dilihat manual: `errors_for_review.csv` (kolom `analysis` kosong) dan `figures/pooled_errors_*.png`.
+
+**Gerbang non-fundus (dipasang di app, `app/models/03/ood_stats.npz`):**
+
+| Data | n | Ditolak sudut gelap | Ditolak Mahalanobis | Ditolak gabungan |
+|---|---|---|---|---|
+| Fundus test A | 556 | 0,9% | 0,7% | 1,6% |
+| Fundus test B | 138 | 5,8% | 2,9% | **8,0%** |
+| Fundus test C | 503 | 0% | 2,6% | 2,6% |
+| CIFAR-10 (non-fundus) | 1.000 | 91,1% | 99,1% | 99,9% |
+| Foto natural-images Kaggle | 15 | 86,7% | 100% | 100% |
+| Sintetis (warna polos, noise, gradien, lingkaran) | 200 | 99,0% | 51,0% | 99,0% |
+
+- Threshold: sudut gelap ≥ 0,09 (menolak 0,99% fundus train+val), Mahalanobis ≤ 3.341 (persentil 99 val fundus, kovarians Ledoit-Wolf).
+- AUROC fundus vs non-fundus: Mahalanobis 0,980, sudut gelap 0,992, **max softmax (confidence) cuma 0,680**. Confidence tidak bisa dipakai untuk menolak input aneh.
+- Fundus dari site B paling sering tertolak (8%), karena sebagian gambar MuReD tidak punya sudut gelap penuh.
+- Data non-fundus dari Kaggle hanya 15 gambar (yang ter-attach ternyata output notebook "natural-images", bukan dataset lengkapnya). Pengujian terutama bertumpu pada CIFAR-10 (gambar 32×32 di-upscale) dan gambar sintetis.
+- Dicek ulang di app: 20/20 contoh fundus lolos, dan kedua meme yang sebelumnya diprediksi DR 100% dan glaucoma 86% sekarang ditolak oleh kedua lapis.
+
+**Biaya inferensi (`inference_cost.json`):**
+
+| Item | Nilai |
+|---|---|
+| Parameter, ukuran | 4,01 juta, checkpoint 15,6 MB + `ood_stats.npz` 5,8 MB |
+| FLOPs | 0,77 GFLOPs (0,38 GMACs) per gambar 224×224 |
+| CPU 2 thread, model saja | 32 ms per gambar (p95 35 ms), batch 16: 29 gambar/detik |
+| CPU 2 thread, pipeline app lengkap (preprocessing + prediksi + Grad-CAM + gerbang) | 219 ms per gambar (p95 246 ms) |
+| GPU T4 | batch 1: 8,5 ms (117 gambar/detik, 114 MB). Batch 32: 39 ms (820 gambar/detik, 433 MB) |
+| RAM app (proses terpisah) | 602 MB setelah import, 651 MB setelah model dimuat, puncak 803 MB saat inferensi |
+
+**Catatan.** RAM notebook (±3,9 GB) bukan RAM app, karena notebook menyimpan fitur semua gambar; RAM app diukur di proses Python terpisah yang hanya memuat model dan `ood_stats.npz`. Latency CPU diukur dengan 2 thread supaya mendekati Streamlit Community Cloud. Kolom `analysis` di `errors_for_review.csv` sengaja kosong: penarikan pola dari gambar harus dilakukan tim setelah melihat gambarnya.
+
+Figure: `pooled_cm_per_site.png`, `pooled_reliability.png`, `pooled_errors_most_confident.png`, `pooled_errors_site_A/B/C.png`, `ood_scores.png`.
 
 ---
 
