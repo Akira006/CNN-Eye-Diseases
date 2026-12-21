@@ -46,7 +46,7 @@ docs/        Progress summary & detail, protokol eksperimen, contribution log
 | 04 | `notebooks/04_federated_fedavg.ipynb` | Federated Learning (FedAvg & FedProx) dengan A, B, C sebagai client, gap closed vs notebook 03 | ✅ |
 | 05 | `notebooks/05_fl_convergence.ipynb` | Eksperimen tambahan: FedAvg sampai konvergen (maks 100 round, 2 epoch lokal, patience 10), dibandingkan dengan FL 30 round & pooled | ✅ |
 | 05b | `notebooks/05b_fl_convergence_ep10.ipynb` | Eksperimen tambahan: sama dengan 05, tapi 10 epoch lokal per round dan maks 75 round | ✅ |
-| 06 | `notebooks/06_training_analysis.ipynb` | Run ulang 1 seed (E1–E5, single-site, pooled, FedAvg) dengan logging lengkap per epoch: train/val loss dan metrik, grad norm, memori GPU, RAM | ⏳ |
+| 06 | `notebooks/06_training_analysis.ipynb` | Run ulang 1 seed (E1–E5, single-site, pooled, FedAvg) dengan logging lengkap per epoch: train/val loss dan metrik, grad norm, memori GPU, RAM | ✅ |
 | 07 | `notebooks/07_pooled_error_ood_cost.ipynb` | Model app (pooled): error analysis, kalibrasi gerbang non-fundus (`ood_stats.npz`), biaya komputasi inferensi | ⏳ |
 
 ---
@@ -148,6 +148,30 @@ Riwayat: run pertama dengan 1 epoch lokal sudah berhenti sendiri lewat early sto
 - Semua run berhenti sendiri di round 28–45 (round terbaik 18, 29, 35); val plateau ±0.80–0.82 sejak ±round 20. Hanya 1/3 seed yang val-nya naik setelah round 30 (+0.013).
 - Selisih vs FedAvg 30 round (paired per seed): +0.028 rata-rata per site, tapi tidak signifikan (paired t-test, n = 3, p = 0.19). Sebagian kenaikan berasal dari seed 123 yang di notebook 04 berhenti terlalu dini (round 16).
 - Kesimpulan: training lebih lama (round lebih banyak dan 2 epoch lokal, efek keduanya tidak bisa dipisahkan) hanya menutup sedikit gap; sisa gap ke pooled (±0.10) lebih disebabkan heterogenitas data antar site (non-IID), terutama site B (recall normal di B hanya 0.51, normal di B banyak lari ke DR & glaucoma).
+
+### Notebook 06: Training analysis (run tambahan, 1 seed)
+Sumber: `outputs/06_training_analysis/results/training_behavior_corrected.csv`, `runs_summary.csv`, `history_*.csv`; kurva di `figures/training_curves_*.png`. GPU Tesla T4, batch 32, AMP fp16.
+
+| Setting | Best / selesai | Train F1 (eval) | Val F1 | Val loss naik dari minimum | Indikasi | Menit | GPU peak (MB) |
+|---|---|---|---|---|---|---|---|
+| E1 CNN scratch | 28 / 30 | 0.821 | 0.801 | +2% | underfitting, tidak stabil | 7.0 | 1.338 |
+| E2 EffNet-B0 frozen | 21 / 28 | 0.855 | 0.822 | +2% | - | 5.9 | 344 |
+| E3 EffNet-B0 fine-tune | 28 / 30 | 1.000 | 0.933 | +10% | - (batas) | 7.4 | 1.466 |
+| E4 tanpa augmentation | 8 / 15 | 1.000 | 0.929 | **+41%** | overfitting | 3.4 | 1.460 |
+| E5 + class weight | 19 / 26 | 1.000 | 0.928 | +17% | overfitting | 6.1 | 1.461 |
+| Single-site B | 3 / 10 | 0.851 | 0.832 | +28% | overfitting | 0.8 | 1.463 |
+| Single-site C | 21 / 28 | 0.998 | 0.936 | +26% | overfitting | 6.2 | 1.463 |
+| Pooled | 9 / 16 | 0.977 | 0.908 | +16% | overfitting | 8.4 | 1.465 |
+| FedAvg (per round) | 25 / 30 | 0.916 | 0.856 | +2% | - | 15.6 | 1.508 |
+
+- Val F1 tetap stabil walaupun val loss naik: model makin yakin (confidence makin ekstrem) tanpa makin sering salah. Ini pola overfitting di sisi kalibrasi, bukan di akurasi.
+- E3 vs E4: tanpa augmentation, val loss naik 41% setelah epoch 2 dan early stop di epoch 15. Dengan augmentation kenaikannya ±10%.
+- E1 scratch belum konvergen di epoch 30, dan loss train (eval) serta val melonjak di epoch 3–4. Train loss running tidak ikut melonjak, jadi lonjakan muncul di mode eval (running statistics BatchNorm), bukan dari proses training.
+- FedAvg masih naik pelan sampai round ±25 dan tidak overfit (val loss hampir tidak naik). Gap train vs val tetap ±0.06.
+- Single-site A identik dengan E3 (konfigurasi, data, dan seed sama), jadi hasilnya sama persis.
+- Gradien tidak meledak (norma maksimal ±23). Step yang dilewati AMP GradScaler (1–3 per run, 111 di FedAvg) adalah perilaku normal mixed precision. Di FL jumlahnya tinggi karena GradScaler dibuat ulang tiap round per client; ini juga terjadi di notebook 04 (±2% step, ±4,5% untuk site B).
+- Angka test 1 seed ini dekat dengan run lama seed 42 (selisih ≤ 0.02). Hasil utama tetap 3 seed di notebook 01, 03, 04.
+- Di log notebook, baris FedAvg tertulis `ep01`, `ep02`, dst. Itu nomor **round** (label log dipakai bersama semua setting). Kolom `epoch` di `history_fedavg_s42.csv` juga berarti round.
 
 ### Notebook 05b: FedAvg dengan 10 epoch lokal (eksperimen tambahan)
 Sumber: `outputs/05b_fl_convergence_ep10/results/summary_all_settings_incl_04_05.csv` & `convergence_summary.csv`. Sama dengan notebook 05, kecuali **10 epoch lokal per round** dan maks 75 round. Dijalankan untuk melihat apakah skor FedAvg masih bisa naik setelah notebook 05.

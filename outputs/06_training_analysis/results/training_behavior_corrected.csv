@@ -1,0 +1,11 @@
+setting,unit,best_epoch,epochs_done,epoch_min_val_loss,train_f1_best,val_f1_best,gap_f1_best,train_loss_best,val_loss_min,val_loss_last,val_loss_rise,val_f1_jitter,grad_norm_mean_range,grad_norm_max,amp_skipped_steps,indikasi,catatan
+E1_scratch,epoch,28,30,28,0.8213,0.8011,0.0202,0.4455,0.5051,0.5158,0.021,0.0735,2.11-3.61,15.9,2,"underfitting, tidak stabil",
+E2_effb0_frozen,epoch,21,28,17,0.8551,0.8223,0.0328,0.3844,0.4518,0.4595,0.017,0.014,1.41-2.49,5.1,1,-,
+E3_effb0_ft,epoch,28,30,20,0.9997,0.9333,0.0663,0.0025,0.219,0.2405,0.098,0.0068,1.73-4.63,22.6,3,-,identik dengan single_A
+E4_effb0_ft_noaug,epoch,8,15,2,1.0,0.9293,0.0707,0.0015,0.2363,0.3337,0.412,0.0106,0.89-3.49,17.4,3,overfitting,
+E5_effb0_ft_cw,epoch,19,26,15,1.0,0.9281,0.0719,0.0029,0.2248,0.2628,0.169,0.0072,1.80-4.60,22.2,3,overfitting,
+single_A,epoch,28,30,20,0.9997,0.9333,0.0663,0.0025,0.219,0.2405,0.098,0.0068,1.73-4.63,22.6,3,-,"konfigurasi dan data identik dengan E3, hasil sama"
+single_B,epoch,3,10,5,0.8514,0.832,0.0194,0.2935,0.3575,0.4583,0.282,0.026,3.17-3.65,7.5,2,overfitting,
+single_C,epoch,21,28,13,0.9981,0.9362,0.0619,0.0075,0.1738,0.219,0.26,0.0077,1.55-3.65,10.0,2,overfitting,
+pooled,epoch,9,16,6,0.9767,0.9076,0.0691,0.0659,0.2778,0.3214,0.157,0.0082,2.98-4.70,12.1,3,overfitting,
+fedavg,round,25,30,27,0.9155,0.8555,0.06,0.2464,0.451,0.458,0.015,0.0091,3.59-6.41,19.9,111,-,amp_skipped_steps tinggi karena GradScaler dibuat ulang tiap round per client (sama seperti notebook 04)

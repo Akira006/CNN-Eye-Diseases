@@ -1,7 +1,7 @@
 # Progress Detail: Eye Disease Classification (COMP6826001)
 
 **COMP6826001 Deep Learning, BINUS University**
-Status per 21 Desember 2026.
+Status per 21 Desember 2026 (notebook 06 selesai, notebook 07 menunggu dijalankan).
 
 Dokumen ini pelengkap [`progress_summary.md`](progress_summary.md). Summary berisi gambaran besar. Dokumen ini berisi semua detail yang ada di balik gambaran itu: keputusan desain beserta alasannya, alternatif yang sempat dipertimbangkan lalu ditolak, konfigurasi lengkap tiap notebook, angka per seed dan per kelas, masalah yang ditemui dan cara memperbaikinya, sampai detail app. Semua angka diambil dari file di `outputs/` dan output sel notebook di `notebooks/`.
 
@@ -703,6 +703,43 @@ Per site, 05b vs 04: A +0.052 (p = 0.26), B +0.052 (p = 0.35), C +0.030 (p = 0.3
 **Tabel dan grafik gabungan.** Notebook 05b juga tidak meng-attach output notebook 04, jadi tabel `summary_all_settings_incl_04_05.csv` (single-site, pooled, FedAvg/FedProx 30 round, FedAvg 2 epoch lokal, FedAvg 10 epoch lokal) dan grafik `all_settings_incl_04_05.png` dibuat di luar Kaggle dari `all_runs.csv` notebook 03, 04, 05, dan 05b. Di grafik, batang 10 epoch lokal diberi arsiran supaya bisa dibedakan dari batang 2 epoch lokal tanpa bergantung pada warna.
 
 Figure: `convergence_val_curves.png`, `learning_curves.png`, `cross_site_macro_f1_heatmap.png`, `cm_best_fl_long_per_site.png`, `all_settings_with_long_fl.png`, `all_settings_incl_04_05.png`.
+
+---
+
+### 10.7 Notebook 06: Training analysis (run tambahan untuk bagian 12 form)
+
+**Kenapa dibuat.** Form submit final project (versi terbaru) bagian 12 mewajibkan training loss, validation loss, training metric, dan validation metric. Notebook 01 tidak merekam metrik train, notebook 03–05 tidak merekam val loss maupun metrik train. Nilai per epoch tidak bisa direkonstruksi dari checkpoint, jadi semua setting dilatih ulang dengan **1 seed (42)** dan konfigurasi identik.
+
+**Yang dicatat per epoch (per round untuk FedAvg):** train loss/acc/F1 dua versi (running saat training dengan augmentation, dan evaluasi ulang seluruh train set mode eval), val loss/acc/F1 gabungan dan per site, val score (kriteria checkpoint), grad norm rata-rata dan maksimum (setelah unscale AMP), step yang dilewati AMP, learning rate, puncak memori GPU, RAM proses utama dan termasuk worker DataLoader. Val loss dihitung tanpa class weight supaya bisa dibandingkan antar eksperimen.
+
+**Lingkungan:** Kaggle, Tesla T4 (14,9 GB), 4 CPU, RAM 32 GB, torch 2.11.0+cu130, batch 32, AMP fp16, 2 worker. Total ±74 menit training.
+
+| Setting | Best / selesai | Train F1 (eval) | Val F1 | Val loss naik dari minimum | Indikasi | Menit | GPU peak (MB) |
+|---|---|---|---|---|---|---|---|
+| E1 CNN scratch | 28 / 30 | 0.821 | 0.801 | +2% | underfitting, tidak stabil | 7.0 | 1.338 |
+| E2 EffNet-B0 frozen | 21 / 28 | 0.855 | 0.822 | +2% | - | 5.9 | 344 |
+| E3 EffNet-B0 fine-tune | 28 / 30 | 1.000 | 0.933 | +10% | - (batas) | 7.4 | 1.466 |
+| E4 tanpa augmentation | 8 / 15 | 1.000 | 0.929 | **+41%** | overfitting | 3.4 | 1.460 |
+| E5 + class weight | 19 / 26 | 1.000 | 0.928 | +17% | overfitting | 6.1 | 1.461 |
+| Single-site B | 3 / 10 | 0.851 | 0.832 | +28% | overfitting | 0.8 | 1.463 |
+| Single-site C | 21 / 28 | 0.998 | 0.936 | +26% | overfitting | 6.2 | 1.463 |
+| Pooled | 9 / 16 | 0.977 | 0.908 | +16% | overfitting | 8.4 | 1.465 |
+| FedAvg (per round) | 25 / 30 | 0.916 | 0.856 | +2% | - | 15.6 | 1.508 |
+
+- Val F1 tetap stabil walaupun val loss naik: model makin yakin (confidence makin ekstrem) tanpa makin sering salah. Ini pola overfitting di sisi kalibrasi, bukan di akurasi.
+- E3 vs E4: tanpa augmentation, val loss naik 41% setelah epoch 2 dan early stop di epoch 15. Dengan augmentation kenaikannya ±10%.
+- E1 scratch belum konvergen di epoch 30, dan loss train (eval) serta val melonjak di epoch 3–4. Train loss running tidak ikut melonjak, jadi lonjakan muncul di mode eval (running statistics BatchNorm), bukan dari proses training.
+- FedAvg masih naik pelan sampai round ±25 dan tidak overfit (val loss hampir tidak naik). Gap train vs val tetap ±0.06.
+- Single-site A identik dengan E3 (konfigurasi, data, dan seed sama), jadi hasilnya sama persis.
+- Gradien tidak meledak (norma maksimal ±23). Step yang dilewati AMP GradScaler (1–3 per run, 111 di FedAvg) adalah perilaku normal mixed precision. Di FL jumlahnya tinggi karena GradScaler dibuat ulang tiap round per client; ini juga terjadi di notebook 04 (±2% step, ±4,5% untuk site B).
+- Angka test 1 seed ini dekat dengan run lama seed 42 (selisih ≤ 0.02). Hasil utama tetap 3 seed di notebook 01, 03, 04.
+- Di log notebook, baris FedAvg tertulis `ep01`, `ep02`, dst. Itu nomor **round** (label log dipakai bersama semua setting). Kolom `epoch` di `history_fedavg_s42.csv` juga berarti round.
+
+**Catatan pengukuran.** `gpu_peak_alloc_mb` adalah alokasi tensor PyTorch, `gpu_peak_reserved_mb` termasuk cache allocator (lebih dekat dengan `nvidia-smi`, ±1,6–1,7 GB untuk EfficientNet-B0). RAM proses utama naik dari ±2,2 GB ke ±3,7 GB sepanjang notebook karena semua run berjalan di satu proses, jadi bukan RAM per run yang terisolasi. RAM "termasuk worker" (sampai ±21,9 GB di FedAvg dengan 3 loader) menjumlahkan RSS tiap proses worker yang sebagian memorinya dipakai bersama, jadi itu batas atas, bukan pemakaian nyata.
+
+**Koreksi tabel indikasi.** Aturan otomatis di notebook (`training_behavior.csv`) menandai semua run dengan "gradien besar/non-finite" karena menghitung step yang dilewati AMP sebagai masalah. Tabel `training_behavior_corrected.csv` dibuat ulang dari `history_*.csv` di luar Kaggle dengan aturan yang sama kecuali bagian gradien: step AMP dipisah ke kolom `amp_skipped_steps`, dan "gradien meledak" hanya kalau norma gradien finite > 100.
+
+Figure: `training_curves_datasetA.png`, `training_curves_multisite.png`, `training_curves_fl.png`, `loss_per_site.png`.
 
 ---
 

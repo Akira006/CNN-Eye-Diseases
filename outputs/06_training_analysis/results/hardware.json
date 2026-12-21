@@ -1,0 +1,14 @@
+{
+  "python": "3.13.16",
+  "torch": "2.11.0+cu130",
+  "torchvision": "0.26.0+cu130",
+  "cuda": "13.0",
+  "device": "cuda",
+  "gpu": "Tesla T4",
+  "gpu_total_mb": 14911.6875,
+  "cpu_count": 4,
+  "ram_total_mb": 32098.921875,
+  "batch_size": 32,
+  "num_workers": 2,
+  "amp_fp16": true
+}

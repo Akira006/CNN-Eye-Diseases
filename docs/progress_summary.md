@@ -1,8 +1,10 @@
 # Progress Final Project: Eye Disease Classification (sampai app Streamlit)
 
 **COMP6826001 Deep Learning, BINUS University**
-Status per 21 Desember 2026: **semua eksperimen training (notebook 01–05b) dan app Streamlit selesai**. Yang tersisa: pastikan deploy jalan, report, video.
+Status per 21 Desember 2026: **semua eksperimen training (notebook 01–06) dan app Streamlit selesai**. Notebook 07 (error analysis model app, gerbang non-fundus, biaya inferensi) menunggu dijalankan. Yang tersisa: pastikan deploy jalan, report, video.
 
+> **Baru 21 Desember:** notebook 06 (kurva training lengkap untuk bagian 12 form) di bagian 4, dan app sekarang menolak gambar non-fundus (bagian 8).
+>
 > **Baru sejak update 19 Desember:** notebook 05b (FedAvg dengan 10 epoch lokal) di bagian 4 dan grafik baru di bagian 5.
 >
 > **Baru sejak update 15 Desember:** bagian 8 (app Streamlit: fitur, dokumentasi kode, hasil uji, cara jalanin dan deploy), lokasi file app di bagian 7, dan daftar to-do yang diperbarui di bagian 9.
@@ -165,6 +167,30 @@ Model A memprediksi 88% gambar B sebagai DR. **Model single-site nggak generaliz
 - Dibanding FedAvg 30 round (04), naiknya +0.044 dan konsisten di 3 seed (p = 0.018). Dibanding 2 epoch lokal (05), naiknya +0.016 dan nggak signifikan (p = 0.30).
 - Tapi gap ke pooled masih ±0.09, dan B masih di bawah single-site B (0.751). Jadi lebih banyak training lokal membantu, tapi nggak menghapus masalah heterogenitas data antar site.
 - Budget-nya jauh di atas pooled (round 31–49 × 10 epoch lokal, ±6 jam GPU untuk 3 seed), dan setting ini dipilih setelah melihat hasil 04 dan 05. Jadi ini eksplorasi, **hasil utama tetap notebook 04**.
+
+### Notebook 06: Training analysis (`06_training_analysis.ipynb`, run tambahan 1 seed)
+**Kenapa:** form final project bagian 12 minta training loss, validation loss, training metric, dan validation metric per epoch. Run lama nggak merekam training metric (dan val loss di 03–05), jadi semua setting dilatih ulang 1 seed dengan konfigurasi yang sama sambil dicatat. Sekalian dicatat memori GPU dan RAM untuk bagian 15.
+
+| Setting | Best / selesai | Train F1 (eval) | Val F1 | Val loss naik dari minimum | Indikasi | Menit | GPU peak (MB) |
+|---|---|---|---|---|---|---|---|
+| E1 CNN scratch | 28 / 30 | 0.821 | 0.801 | +2% | underfitting, tidak stabil | 7.0 | 1.338 |
+| E2 EffNet-B0 frozen | 21 / 28 | 0.855 | 0.822 | +2% | - | 5.9 | 344 |
+| E3 EffNet-B0 fine-tune | 28 / 30 | 1.000 | 0.933 | +10% | - (batas) | 7.4 | 1.466 |
+| E4 tanpa augmentation | 8 / 15 | 1.000 | 0.929 | **+41%** | overfitting | 3.4 | 1.460 |
+| E5 + class weight | 19 / 26 | 1.000 | 0.928 | +17% | overfitting | 6.1 | 1.461 |
+| Single-site B | 3 / 10 | 0.851 | 0.832 | +28% | overfitting | 0.8 | 1.463 |
+| Single-site C | 21 / 28 | 0.998 | 0.936 | +26% | overfitting | 6.2 | 1.463 |
+| Pooled | 9 / 16 | 0.977 | 0.908 | +16% | overfitting | 8.4 | 1.465 |
+| FedAvg (per round) | 25 / 30 | 0.916 | 0.856 | +2% | - | 15.6 | 1.508 |
+
+- Val F1 tetap stabil walaupun val loss naik: model makin yakin (confidence makin ekstrem) tanpa makin sering salah. Ini pola overfitting di sisi kalibrasi, bukan di akurasi.
+- E3 vs E4: tanpa augmentation, val loss naik 41% setelah epoch 2 dan early stop di epoch 15. Dengan augmentation kenaikannya ±10%.
+- E1 scratch belum konvergen di epoch 30, dan loss train (eval) serta val melonjak di epoch 3–4. Train loss running tidak ikut melonjak, jadi lonjakan muncul di mode eval (running statistics BatchNorm), bukan dari proses training.
+- FedAvg masih naik pelan sampai round ±25 dan tidak overfit (val loss hampir tidak naik). Gap train vs val tetap ±0.06.
+- Single-site A identik dengan E3 (konfigurasi, data, dan seed sama), jadi hasilnya sama persis.
+- Gradien tidak meledak (norma maksimal ±23). Step yang dilewati AMP GradScaler (1–3 per run, 111 di FedAvg) adalah perilaku normal mixed precision. Di FL jumlahnya tinggi karena GradScaler dibuat ulang tiap round per client; ini juga terjadi di notebook 04 (±2% step, ±4,5% untuk site B).
+- Angka test 1 seed ini dekat dengan run lama seed 42 (selisih ≤ 0.02). Hasil utama tetap 3 seed di notebook 01, 03, 04.
+- Di log notebook, baris FedAvg tertulis `ep01`, `ep02`, dst. Itu nomor **round** (label log dipakai bersama semua setting). Kolom `epoch` di `history_fedavg_s42.csv` juga berarti round.
 
 ---
 
