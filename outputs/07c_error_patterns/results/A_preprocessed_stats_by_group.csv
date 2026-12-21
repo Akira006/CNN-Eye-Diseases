@@ -1,0 +1,7 @@
+label,res,sharpness,brightness,contrast,noise_score
+cataract,256x256,229.3,125.24,27.97,0.43
+cataract,512x512,182.42,118.21,25.23,0.27
+diabetic_retinopathy,512x512,45.57,106.78,26.07,0.68
+glaucoma,256x256,128.06,98.33,26.83,0.66
+glaucoma,512x512,88.81,78.05,24.14,0.51
+normal,512x512,121.65,91.52,23.9,0.65

@@ -24,3 +24,6 @@ Thumbs.db
 desktop.ini
 ~$*
 *.zip
+
+# --- Halaman review kesalahan: berisi gambar dataset (lisensi tidak mengizinkan redistribusi) ---
+outputs/07b_error_review/review/

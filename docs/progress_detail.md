@@ -18,7 +18,7 @@ Dokumen ini pelengkap [`progress_summary.md`](progress_summary.md). Summary beri
 7. [Notebook 02: Persiapan data A + B + C](#7-notebook-02-persiapan-data-a--b--c)
 8. [Notebook 03: Single-site vs pooled](#8-notebook-03-single-site-vs-pooled)
 9. [Notebook 04: Federated Learning (FedAvg dan FedProx)](#9-notebook-04-federated-learning-fedavg-dan-fedprox)
-10. [Eksperimen tambahan dan analisis: notebook 05, 05b, 06, 07](#10-eksperimen-tambahan-dan-analisis-notebook-05-05b-06-07)
+10. [Eksperimen tambahan dan analisis: notebook 05, 05b, 06, 07, 07b, 07c](#10-eksperimen-tambahan-dan-analisis-notebook-05-05b-06-07-07b-07c)
 11. [Ide yang dipertimbangkan tapi tidak dijalankan](#11-ide-yang-dipertimbangkan-tapi-tidak-dijalankan)
 12. [Application (Streamlit)](#12-application-streamlit)
 13. [Keterbatasan lengkap](#13-keterbatasan-lengkap)
@@ -82,7 +82,7 @@ Konsekuensinya: nilai lebih ditentukan oleh kedalaman eksperimen dan analisis, b
 | 15 Des 2026 | Notebook 05 dibuat dan dijalankan dua kali (1 epoch lokal, lalu 2 epoch lokal). Hasil run kedua masuk repo. | `664a161`, `5fdc6ff` |
 | 19 Des 2026 | App Streamlit dibuat, teks dan tampilan direvisi, dark mode ditambahkan, progress summary diperbarui. | `4b35613`, `64b0233`, `301dc7d`, `050884b`, `5ede06e` |
 | 20–21 Des 2026 | Notebook 05b (FedAvg, 10 epoch lokal, maks 75 round) dijalankan di Kaggle, hasilnya masuk repo di folder terpisah. Dokumentasi notebook 05 dikoreksi soal epoch lokal. | `d5c11ed` |
-| 21 Des 2026 | Form submit terbaru diterima. Audit ulang terhadap form. App diberi gerbang non-fundus (gambar random sebelumnya diprediksi yakin). Notebook 06 (training analysis) dan 07 (error analysis, gerbang, biaya inferensi) dibuat, dijalankan di Kaggle, dan hasilnya masuk repo. `ood_stats.npz` dipasang di app. | `786026f`, `3681cd3` |
+| 21 Des 2026 | Form submit terbaru diterima. Audit ulang terhadap form. App diberi gerbang non-fundus (gambar random sebelumnya diprediksi yakin). Notebook 06 (training analysis) dan 07 (error analysis, gerbang, biaya inferensi) dibuat, dijalankan di Kaggle, dan hasilnya masuk repo. `ood_stats.npz` dipasang di app. Notebook 07b (halaman review kesalahan) dan 07c (pola kesalahan per sumber) dibuat dan dijalankan di laptop. | `786026f`, `3681cd3` |
 | 22 Des 2026 | Checkpoint project (jadwal). | |
 
 Total waktu GPU training (jumlah `train_minutes` semua run, belum termasuk caching dan evaluasi): notebook 01 ±59 menit, 03 ±44 menit, 04 ±62 menit, 05 ±75 menit, 05b ±355 menit, 06 ±74 menit. Notebook 07 tidak melatih model.
@@ -627,7 +627,7 @@ Figure: `learning_curves.png`, `cross_site_macro_f1_heatmap.png`, `cm_best_fl_pe
 
 ---
 
-## 10. Eksperimen tambahan dan analisis: notebook 05, 05b, 06, 07
+## 10. Eksperimen tambahan dan analisis: notebook 05, 05b, 06, 07, 07b, 07c
 
 ### 10.1 Motivasi dan setting
 
@@ -829,6 +829,46 @@ Model: `pooled_s123` (model app). Tanpa training. Sumber: `outputs/07_pooled_err
 
 Figure: `pooled_cm_per_site.png`, `pooled_reliability.png`, `pooled_errors_most_confident.png`, `pooled_errors_site_A/B/C.png`, `ood_scores.png`.
 
+### 10.9 Notebook 07b dan 07c: review kesalahan dan pola per sumber gambar
+
+**Kenapa:** notebook 07 menunjukkan bahwa kualitas gambar tidak menjelaskan kesalahan, dan kolom `analysis` di `errors_for_review.csv` masih kosong. Form bagian 14 meminta pola, bukan hitungan. Dua notebook ini dibuat untuk dua kebutuhan berbeda: 07c mencari pola secara kuantitatif, 07b menyiapkan alat untuk review manual per gambar.
+
+**Notebook 07c (`07c_error_patterns.ipynb`)**
+- Input hanya `splits_ABC.csv` (notebook 02) dan `pooled_test_predictions.csv` (notebook 07). Tanpa gambar, model, atau GPU. Dijalankan di laptop dalam beberapa detik.
+- Ide utamanya: pecah tiap site berdasarkan **sumber gambar**. Di A sumber ditandai resolusi asli (512×512, 256×256, lain). Di B sumber dibaca dari nama file MuReD (`aria_*` = ARIA, `im*` = STARE, angka = RFMiD). C hanya punya satu resolusi (2004×1690).
+- Uji: Fisher exact untuk 2×2, Mann-Whitney untuk statistik gambar, interval Wilson 95% untuk error rate.
+
+Hasil:
+
+| Kelompok (test) | Salah | Error rate (Wilson 95%) | Catatan |
+|---|---|---|---|
+| A glaucoma, sumber 512×512 | 18/38 | 47% (33–63%) | 17 jadi normal, median confidence 0,99 |
+| A glaucoma, sumber 256×256 | 4/78 | 5% (2–12%) | Fisher OR 16,6, p = 1,8×10⁻⁷ |
+| A normal (semua 512×512) | 10/140 | 7% (4–13%) | |
+| B DR, ARIA + STARE | 9/20 | 45% (26–66%) | |
+| B DR, RFMiD | 2/34 | 6% (2–19%) | Fisher OR 13,1, p = 0,001 |
+| B glaucoma (proxy ODC) | 4/13 | 31% (13–58%) | n sangat kecil |
+| C glaucoma | 23/171 | 13% (9–19%) | 22 jadi normal, median confidence 0,82, 8 dari 23 margin < 0,5 |
+| C DR | 3/212 | 1% (0,5–4%) | |
+
+Komposisi train A per sumber: semua normal (708) dan semua DR (729) dari sumber 512×512. Glaucoma 512 hanya 193 gambar (±11% dari kelompok 512), sisanya glaucoma 256 (399) dan resolusi lain (55).
+
+**Apakah jejak sumber hilang setelah preprocessing?** Ukuran gambar hilang (semua di-crop, di-pad, di-resize ke 256 lalu 224), tapi statistik gambar hasil preprocessing masih berbeda antar sumber. Median glaucoma 512 vs glaucoma 256: ketajaman 88,8 vs 128,1 (p = 0,02), kecerahan 78,1 vs 98,3 (p = 0,05), skor noise (gambar asli) 0,51 vs 0,66 (p = 0,0003). Jadi model masih bisa "melihat" sumber. Di dalam glaucoma 512, gambar yang salah cenderung lebih terang dan noise-nya lebih mirip kelompok normal dibanding yang benar, tapi belum signifikan (p 0,06 dan 0,09, n = 18 vs 20).
+
+**Interpretasi:**
+- A: konsisten dengan shortcut. Kesalahannya searah (ke normal) dan sangat yakin. Penjelasan lain yang belum bisa disingkirkan: glaucoma dari sumber 512 memang lebih sulit atau labelnya lebih meragukan. Untuk memisahkan perlu eksperimen terkontrol (misalnya menyeimbangkan sumber per kelas saat training), dan itu tidak dijalankan.
+- B: domain shift di dalam satu site. ARIA dan STARE adalah dataset lama yang jumlahnya kecil di train (DR: 35 ARIA + 48 STARE vs 170 RFMiD).
+- C: tidak ada penanda sumber, kesalahan lebih ragu. Lebih cocok dengan kasus sulit (cupping ringan) daripada shortcut.
+- Batasan: kelompok dibentuk setelah melihat data (post-hoc), tanpa koreksi perbandingan berganda, satu model (`pooled_s123`).
+
+**Notebook 07b (`07b_error_review.ipynb`)**
+- Input: checkpoint model app, `pooled_test_predictions.csv`, dan gambar asli. Gambar dicari berdasarkan nama file lalu dicocokkan md5-nya dengan `splits_ABC.csv`, jadi bisa jalan di Kaggle atau dengan folder dataset lokal.
+- Dijalankan di laptop (CPU) dengan salinan dataset lokal: 120 gambar (90 salah + 30 pembanding), ±30 detik. Prediksi dicek ulang: 120/120 sama dengan notebook 07, selisih confidence maksimum < 0,0001.
+- Contoh pembanding: 3 gambar yang diprediksi benar per (site, kelas), diacak dengan seed 0. Cara pemilihannya sempat diganti karena `groupby().apply()` membuang kolom grup di pandas versi baru, sehingga hasilnya beda antar versi.
+- Output: `review/error_review.html` (2,6 MB, satu file, bisa dibuka offline), `results/review_items.csv`, `results/consistency_with_07.csv`.
+- Fitur halaman: filter site, pasangan kelas, status, dan kategori; 7 kategori penyebab (bisa diubah di config notebook); catatan dan inisial reviewer; simpan otomatis di browser; Export dan Import CSV; klik gambar untuk memperbesar. Diuji di Chromium: isian bertahan setelah reload, export lalu import di browser lain mengembalikan isian, tidak ada error di console, tidak ada scroll horizontal di lebar 390 px.
+- File HTML berisi gambar dataset, jadi masuk `.gitignore` dan tidak di-commit. Yang di-commit hanya notebook dan CSV tanpa gambar.
+
 ---
 
 ## 11. Ide yang dipertimbangkan tapi tidak dijalankan
@@ -935,7 +975,8 @@ Keputusan fitur: hanya model **pooled** (tidak ada pilihan model), repo **public
 ## 13. Keterbatasan lengkap
 
 **Data**
-- Dataset A: resolusi dan format file berkorelasi dengan kelas (bagian 4.1), jadi skor A mungkin optimis karena shortcut.
+- Dataset A: resolusi dan format file berkorelasi dengan kelas (bagian 4.1), jadi skor A mungkin optimis karena shortcut. Notebook 07c menunjukkan dampaknya di model app: glaucoma dari sumber 512×512 salah 47%, dari sumber 256×256 5% (bagian 10.9).
+- MuReD (B) adalah gabungan tiga dataset. DR dari ARIA dan STARE salah 45%, dari RFMiD 6% (n kecil).
 - Dataset A berisi gambar yang diduga hasil augmentasi noise (skor noise maks 5,67).
 - Dedup notebook 01 memakai pHash dengan chaining (grup terbesar 93), sehingga 346 gambar yang dibuang mungkin sebagian bukan duplikat.
 - Kebocoran split A ≥ 1,6% (9/556 gambar test). Batas bawah, karena near-dup hasil crop/geser tidak terdeteksi.
@@ -992,6 +1033,8 @@ Dua hal di dokumen lain sempat tidak sesuai dengan data dan sudah diperbaiki pad
 6. Notebook 05b, sama seperti 05. Sebaiknya jalankan per seed (`SEEDS = [42]`, lalu `[123]`, lalu `[2024]`), karena satu seed bisa makan 1,5–2,5 jam.
 7. Notebook 06 dengan A, B, C, dan `splits_ABC.csv`. Semua setting di `RUN`, 1 seed, ±75 menit di T4.
 8. Notebook 07 dengan A, B, C, `splits_ABC.csv`, `app/models/03/best_model_for_app.pt` (di-upload sebagai Kaggle Model), satu dataset foto non-fundus (opsional), dan Internet ON untuk CIFAR-10. ±15–20 menit. Kalau keluar status "AMAN dipasang di app", salin `ood_stats.npz` ke `app/models/03/`.
+9. Notebook 07c di laptop (atau Kaggle dengan dua CSV sebagai input): baca `outputs/02_.../splits_ABC.csv` dan `outputs/07_.../results/pooled_test_predictions.csv`, tulis ke `outputs/07c_error_patterns/`. Butuh pandas, scipy, matplotlib.
+10. Notebook 07b di laptop atau Kaggle: atur `INPUT_ROOT` ke folder yang berisi gambar asli, checkpoint model app, dan `pooled_test_predictions.csv`. Butuh torch, torchvision, opencv. Hasilnya `review/error_review.html` (jangan di-commit).
 
 Tiap notebook: jalankan dulu dengan `QUICK_RUN = True`, lalu `QUICK_RUN = False` lewat Save Version → Save & Run All. Download zip output, extract ke `outputs/<nama notebook>/`, pindahkan `best_model_for_app.pt` ke `app/models/<nomor>/`. Folder `cache/` dan `checkpoints/` tidak perlu di-download.
 
@@ -1042,3 +1085,8 @@ streamlit run app/app.py
 | `outputs/07_.../results/inference_cost.json` | Biaya inferensi: FLOPs, latency CPU/GPU, RAM app, memori GPU |
 | `app/models/01/`, `03/`, `04/` | Checkpoint E3 s2024 (A), pooled s123 (dipakai app), FedAvg s2024 |
 | `app/models/03/ood_stats.npz` | Statistik gerbang non-fundus untuk app (salinan dari `outputs/07_.../ood_stats.npz`) |
+| `outputs/07c_error_patterns/results/error_patterns_summary.csv` | Error rate per kelompok sumber + Wilson CI |
+| `outputs/07c_.../results/A_*.csv`, `B_*.csv` | Komposisi per sumber, error rate per kelas dan sumber, statistik gambar setelah preprocessing |
+| `outputs/07c_.../figures/error_rate_by_source_group.png` | Figure error rate per kelompok sumber |
+| `outputs/07b_error_review/results/review_items.csv`, `consistency_with_07.csv` | Daftar item halaman review, cek ulang prediksi |
+| `outputs/07b_error_review/review/error_review.html` | Halaman review manual (lokal saja, tidak di-commit) |

@@ -48,6 +48,8 @@ docs/        Progress summary & detail, protokol eksperimen, contribution log
 | 05b | `notebooks/05b_fl_convergence_ep10.ipynb` | Eksperimen tambahan: sama dengan 05, tapi 10 epoch lokal per round dan maks 75 round | ✅ |
 | 06 | `notebooks/06_training_analysis.ipynb` | Run ulang 1 seed (E1–E5, single-site, pooled, FedAvg) dengan logging lengkap per epoch: train/val loss dan metrik, grad norm, memori GPU, RAM | ✅ |
 | 07 | `notebooks/07_pooled_error_ood_cost.ipynb` | Model app (pooled): error analysis, kalibrasi gerbang non-fundus (`ood_stats.npz`), biaya komputasi inferensi | ✅ |
+| 07b | `notebooks/07b_error_review.ipynb` | Halaman HTML untuk review manual 90 kesalahan model app (gambar, Grad-CAM kelas prediksi dan asli, contoh pembanding, export CSV). CPU. | ✅ |
+| 07c | `notebooks/07c_error_patterns.ipynb` | Pola kesalahan model app per sumber gambar (resolusi asli di A, sub-dataset MuReD di B). Hanya CSV, tanpa GPU. | ✅ |
 
 ---
 
@@ -190,7 +192,7 @@ Model: `pooled_s123` (model app). Tanpa training. Sumber: `outputs/07_pooled_err
 - Sebagian besar kesalahan adalah penyakit yang diprediksi **normal** (false negative), terutama glaucoma.
 - Gambar yang salah punya confidence dan margin lebih rendah (signifikan di ketiga site, Mann-Whitney p ≤ 0,0002). Tapi 46 dari 90 kesalahan tetap punya confidence ≥ 0,9. ECE 0,047.
 - Kualitas gambar (kecerahan, kontras, ketajaman, luas area fundus) dan atensi Grad-CAM di luar retina **tidak** berbeda konsisten antara gambar benar dan salah. Hanya kecerahan di A (p = 0,045) dan kontras di C (p = 0,032) yang signifikan, dan arahnya tidak sama. Jadi kesalahan tidak bisa dijelaskan oleh kualitas gambar saja.
-- Pola visual per gambar (misalnya cupping yang samar atau label yang meragukan) perlu dilihat manual: `errors_for_review.csv` (kolom `analysis` kosong) dan `figures/pooled_errors_*.png`.
+- Pola visual per gambar (misalnya cupping yang samar atau label yang meragukan) perlu dilihat manual. Lihat halaman review notebook 07b di bawah.
 
 **Gerbang non-fundus (dipasang di app, `app/models/03/ood_stats.npz`):**
 
@@ -219,6 +221,23 @@ Model: `pooled_s123` (model app). Tanpa training. Sumber: `outputs/07_pooled_err
 | CPU 2 thread, pipeline app lengkap (preprocessing + prediksi + Grad-CAM + gerbang) | 219 ms per gambar (p95 246 ms) |
 | GPU T4 | batch 1: 8,5 ms (117 gambar/detik, 114 MB). Batch 32: 39 ms (820 gambar/detik, 433 MB) |
 | RAM app (proses terpisah) | 602 MB setelah import, 651 MB setelah model dimuat, puncak 803 MB saat inferensi |
+
+**Pola kesalahan per sumber gambar (notebook 07c, tanpa GPU, hanya dari CSV):**
+
+| Kelompok (test) | Salah | Error rate | Catatan |
+|---|---|---|---|
+| A glaucoma, sumber 512×512 | 18/38 | 47% | 17 jadi normal, median confidence 0,99 |
+| A glaucoma, sumber 256×256 | 4/78 | 5% | Fisher p = 1,8×10⁻⁷ vs baris atas |
+| B DR, ARIA + STARE | 9/20 | 45% | sub-dataset lama MuReD |
+| B DR, RFMiD | 2/34 | 6% | Fisher p = 0,001 vs baris atas |
+| C glaucoma | 23/171 | 13% | satu resolusi, kesalahan lebih ragu (median confidence 0,82) |
+
+- **A:** di train, semua gambar normal dan DR berasal dari sumber 512×512, sedangkan glaucoma 512 hanya ±11% dari kelompok itu. Ukuran gambar sendiri hilang saat preprocessing (semua jadi 256 lalu 224), tapi ciri sumber lain masih tersisa: setelah preprocessing, glaucoma 512 dan glaucoma 256 masih beda ketajaman (p = 0,02) dan noise (p = 0,0003). Dugaan: model sebagian memakai ciri sumber, sehingga glaucoma dari sumber 512 dianggap normal dengan sangat yakin. Penjelasan lain (glaucoma dari sumber itu memang lebih sulit) belum bisa disingkirkan.
+- **B:** domain shift di dalam satu site. ARIA dan STARE sedikit di train dan karakter gambarnya beda dari RFMiD. n kecil.
+- **C:** tidak ada penanda sumber, dan kesalahannya lebih ragu. Lebih cocok dengan kasus yang memang sulit (cupping ringan) daripada shortcut.
+- Semua kelompok dibentuk setelah melihat hasil (post-hoc), satu model (seed 123). Detail dan batasan: `notebooks/07c_error_patterns.ipynb`, hasil di `outputs/07c_error_patterns/`.
+
+**Review manual per gambar (notebook 07b):** halaman `outputs/07b_error_review/review/error_review.html` berisi 90 kesalahan, masing-masing dengan gambar setelah preprocessing, Grad-CAM kelas prediksi, Grad-CAM kelas asli, dan 3 contoh benar dari site dan kelas yang sama. Reviewer memilih kategori penyebab dan menulis catatan, lalu Export CSV. Kolom `analysis` di CSV itu siap ditempel ke `errors_for_review.csv`. File HTML berisi gambar dataset, jadi **tidak di-commit** (ada di `.gitignore`) dan dibagikan ke tim lewat jalur internal. Prediksi di halaman ini dicek ulang di CPU: 120/120 sama dengan notebook 07.
 
 ### Notebook 05b: FedAvg dengan 10 epoch lokal (eksperimen tambahan)
 Sumber: `outputs/05b_fl_convergence_ep10/results/summary_all_settings_incl_04_05.csv` & `convergence_summary.csv`. Sama dengan notebook 05, kecuali **10 epoch lokal per round** dan maks 75 round. Dijalankan untuk melihat apakah skor FedAvg masih bisa naik setelah notebook 05.

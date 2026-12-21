@@ -1,0 +1,13 @@
+split,label,256x256,512x512,lain
+test,cataract,84,31,8
+test,diabetic_retinopathy,0,167,0
+test,glaucoma,78,38,10
+test,normal,0,140,0
+train,cataract,432,195,51
+train,diabetic_retinopathy,0,729,0
+train,glaucoma,399,193,55
+train,normal,0,708,0
+val,cataract,86,38,9
+val,diabetic_retinopathy,0,148,0
+val,glaucoma,81,38,10
+val,normal,0,139,0
