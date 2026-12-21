@@ -3,7 +3,7 @@
 **COMP6826001 Deep Learning, BINUS University**
 Status per 21 Desember 2026: **semua eksperimen training (notebook 01–06) dan app Streamlit selesai**. Notebook 07 (error analysis model app, gerbang non-fundus, biaya inferensi) juga selesai, dan gerbang non-fundus sudah aktif di app. Yang tersisa: user testing, AI Usage Log, dan technical report (lihat bagian 9).
 
-> **Baru 21 Desember:** notebook 06 (kurva training lengkap untuk bagian 12 form) dan notebook 07 (error analysis, gerbang non-fundus, biaya inferensi) di bagian 4. App sekarang menolak gambar non-fundus (bagian 8).
+> **Baru 21 Desember:** notebook 06 (kurva training lengkap untuk bagian 12 form) dan notebook 07 (error analysis, gerbang non-fundus, biaya inferensi) di bagian 4. Notebook 07b (halaman review kesalahan) dan 07c (pola kesalahan per sumber gambar) juga di bagian 4. App sekarang menolak gambar non-fundus (bagian 8).
 >
 > **Baru sejak update 19 Desember:** notebook 05b (FedAvg dengan 10 epoch lokal) di bagian 4 dan grafik baru di bagian 5.
 >
@@ -15,7 +15,7 @@ Dokumen ini buat teman kelompok yang belum ikut dari awal: apa yang sudah dikerj
 
 ## 1. Ringkasan satu paragraf
 
-Kita membangun CNN untuk mengklasifikasi citra fundus retina ke 4 kelas (`cataract`, `diabetic_retinopathy`, `glaucoma`, `normal`). Di tahap 1, dengan satu dataset (A), **EfficientNet-B0 fine-tune** jauh lebih bagus dari CNN scratch (macro-F1 0.930 vs 0.839). Tapi waktu model itu dites ke dataset dari sumber lain (B dan C), skornya **anjlok ke ±0.3**. Artinya model yang dilatih di satu sumber data nggak bisa dipakai di tempat lain. Di tahap 2 kita bandingkan tiga cara training dengan 3 dataset: **single-site** (tiap site latih sendiri), **pooled** (semua data digabung), dan **Federated Learning** (site kolaborasi tanpa berbagi data). Hasilnya: pooled paling bagus (0.891), FL ada di tengah (0.760–0.788, menutup ±64–72% gap), dan single-site paling jelek (±0.52). Model pooled sekarang dipakai di **app Streamlit** untuk demo prediksi dan Grad-CAM.
+Kita membangun CNN untuk mengklasifikasi citra fundus retina ke 4 kelas (`cataract`, `diabetic_retinopathy`, `glaucoma`, `normal`). Di tahap 1, dengan satu dataset (A), **EfficientNet-B0 fine-tune** jauh lebih bagus dari CNN scratch (macro-F1 0.930 vs 0.839). Tapi waktu model itu dites ke dataset dari sumber lain (B dan C), skornya **anjlok ke ±0.3**. Artinya model yang dilatih di satu sumber data nggak bisa dipakai di tempat lain. Di tahap 2 kita bandingkan tiga cara training dengan 3 dataset: **single-site** (tiap site latih sendiri), **pooled** (semua data digabung), dan **Federated Learning** (site kolaborasi tanpa berbagi data). Hasilnya: pooled paling bagus secara rata-rata (0.891), FL ada di tengah (0.760–0.804, menutup ±64–76% gap), dan single-site paling jelek (±0.52). Model pooled sekarang dipakai di **app Streamlit** untuk demo prediksi dan Grad-CAM.
 
 ---
 
@@ -126,7 +126,7 @@ Model A memprediksi 88% gambar B sebagai DR. **Model single-site nggak generaliz
 **Kesimpulan:**
 - FL jelas lebih baik dari training sendiri dan menutup ±2/3 gap ke pooled **tanpa berbagi data**.
 - FedProx ≈ FedAvg (selisihnya di dalam std).
-- **Site B dirugikan:** di FL B dapat 0.62–0.64, lebih rendah dari single_B (0.751). B cuma ±8% dari total data, jadi bobotnya kecil saat agregasi.
+- **Site B dirugikan:** di FL B dapat 0.62–0.64, lebih rendah dari single_B (0.751). B cuma ±11,6% dari total data (966 dari 8.347 gambar, porsi yang sama di train), jadi bobotnya kecil saat agregasi.
 - Recall cataract di A turun dari 0.95 (pooled) ke ±0.87. Dua dari tiga client nggak punya cataract.
 - Biaya komunikasi ±2,9 GB per run.
 
@@ -317,19 +317,19 @@ Dataset **nggak** ada di git (lihat `data/README.md` untuk link download).
 
 ## 8. Application (Streamlit)
 
-Status: **app selesai dan sudah dites di lokal.** Deploy ke Streamlit Community Cloud sedang diproses. Link app: `[isi setelah deploy berhasil]`.
+Status: **app selesai, sudah dites di lokal, dan sudah online di Streamlit Community Cloud.** Link app: `[isi link app]`. Setelah push yang mengubah `inference.py`, app perlu di-**Reboot** lewat Manage app, karena modul lama bisa tertinggal di memori server (sempat muncul ImportError karena ini).
 
 ### Kenapa Streamlit
-- Brief minta prototipe fungsional dengan UI, deploy nggak wajib. Streamlit cukup satu file Python, nggak perlu bikin API backend terpisah seperti FastAPI.
+- Form minta aplikasi yang berjalan (working application) dengan UI. Streamlit cukup satu file Python, nggak perlu bikin API backend terpisah seperti FastAPI.
 - Bisa di-hosting gratis lewat Streamlit Community Cloud langsung dari repo GitHub (repo kita public). Hugging Face Spaces sempat dipertimbangkan, tapi waktu dicek (Desember 2026) Streamlit di sana harus lewat Docker SDK dan opsi gratisnya terbatas.
-- Model yang dipakai: **pooled** (`app/models/03/best_model_for_app.pt`), karena paling bagus di semua site (0.891).
+- Model yang dipakai: **pooled** (`app/models/03/best_model_for_app.pt`), karena paling bagus secara rata-rata per site (0.891) dan satu-satunya yang bagus di ketiga site sekaligus. Di data masing-masing, model single-site sedikit lebih tinggi untuk A (0.929 vs 0.912) dan C (0.925 vs 0.914), tapi jauh lebih jelek di site lain. Di B pooled jauh unggul (0.847 vs 0.751).
 
 ### Fitur
 
 | Tab | Isi |
 |---|---|
 | **Prediksi** | Upload gambar (JPG, PNG, TIF, BMP, maks. 15 MB) atau pilih dari **20 contoh test set** A, B, C (nggak pernah dipakai training). Hasil: kelas, confidence, label asli (kalau pakai contoh), penjelasan singkat kelas, probabilitas 4 kelas, dan **Grad-CAM** yang bisa dipilih per kelas plus persentase atensi di luar retina. |
-| **Hasil eksperimen** | Ringkasan tiga angka (single-site 0.52, FL 0.76 sampai 0.79, pooled 0.89), tabel notebook 01, zero-shot notebook 02, perbandingan semua setting notebook 03–05, dan figure. |
+| **Hasil eksperimen** | Ringkasan tiga angka (single-site 0.52, FL 0.76 sampai 0.80, pooled 0.89), tabel notebook 01, zero-shot notebook 02, perbandingan semua setting notebook 03–05, dan figure. |
 | **Tentang model** | Model, dataset dan lisensi, keterbatasan. |
 
 Pengaman yang ada di app:
